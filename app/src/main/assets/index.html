@@ -292,6 +292,13 @@
     pointer-events: none; display: none; z-index: 12; white-space: nowrap;
   }
 </style>
+
+<meta name="theme-color" content="#0b132b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+
 </head>
 <body>
 
@@ -465,6 +472,13 @@
   </div>
 
   <button class="primary-btn" id="mainStartBtn" onclick="startLocalMatch()">プレイボール！</button>
+
+  
+  <div id="webOnlyApkBox" style="display:none; width:100%; max-width:370px; margin-bottom:10px;">
+    <a href="https://github.com/astetris/tenibase/releases/latest/download/tenibase.apk" style="display:block; width:100%; padding:11px; border-radius:12px; border:1px solid rgba(114,239,221,0.5); background:rgba(114,239,221,0.12); color:#72efdd; font-size:13px; font-weight:900; text-decoration:none; text-align:center;">
+      📱 Android版アプリ(APK v1.2.0)をダウンロード
+    </a>
+  </div>
 
   <div class="guide-box">
     <b>【v1.2 野球×テニス操作】</b><br>
@@ -2247,5 +2261,19 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
+
+<script>
+(function() {
+  const isNativeApk = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppInfo === 'function');
+  if (!isNativeApk) {
+    const box = document.getElementById('webOnlyApkBox');
+    if (box) box.style.display = 'block';
+  }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+})();
+</script>
+
 </body>
 </html>
