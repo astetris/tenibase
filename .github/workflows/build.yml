@@ -26,6 +26,13 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Read App Version
+        id: ver
+        run: |
+          VER=$(grep 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=${VER}" >> $GITHUB_OUTPUT
+          echo "tag=v${VER}" >> $GITHUB_OUTPUT
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
@@ -38,10 +45,11 @@ jobs:
           name: tenibase-apk
           path: tenibase.apk
 
-      - name: Release Latest APK
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: "テニベース 最新APK"
-          body: "自動ビルドされた最新版のAPKファイルです。"
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "テニベース ${{ steps.ver.outputs.tag }}"
+          body: "自動ビルドされた テニベース ${{ steps.ver.outputs.tag }} のAPKファイルです。"
           files: tenibase.apk
+          make_latest: true
