@@ -5,6 +5,10 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+concurrency:
+  group: build-tenibase-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -50,6 +54,6 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: "テニベース ${{ steps.ver.outputs.tag }}"
-          body: "自動ビルドされた テニベース ${{ steps.ver.outputs.tag }} のAPKファイルです。"
+          body: "v1.2.0: 野球要素大幅強化（B-S-O・ファウル・四球・バント/強振/盗塁・コース指定・スタミナ・野手＆併殺・実況演出）＆マルチタッチ完全対応"
           files: tenibase.apk
           make_latest: true

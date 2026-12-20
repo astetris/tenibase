@@ -55,8 +55,13 @@ class MainActivity : Activity() {
         settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.allowFileAccess = true
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        settings.setSupportZoom(false)
+        settings.builtInZoomControls = false
+        settings.displayZoomControls = false
 
         webView.setBackgroundColor(Color.parseColor("#0b132b"))
+        webView.isLongClickable = false
+        webView.setOnLongClickListener { true }
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = WebChromeClient()
         webView.addJavascriptInterface(AndroidBridge(this), "AndroidBridge")
@@ -150,7 +155,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             val res = JSONObject()
             res.put("status", "PERMISSION_NEEDED")
-            res.put("message", "設定画面で『この提供元のアプリを許可』をONにしてから、もう一度インストールを押してください。")
+            res.put("message", "設定画面で『この提供元のアプリを許可』をONにしてから、もう一度更新ボタンを押してください。")
             evalJs("window.onUpdateDownloadState && window.onUpdateDownloadState(${JSONObject.quote(res.toString())})")
             try {
                 val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
@@ -199,7 +204,7 @@ class MainActivity : Activity() {
         fun getAppInfo(): String {
             val info = getPkgInfo()
             val obj = JSONObject()
-            obj.put("versionName", info.versionName ?: "1.1.0")
+            obj.put("versionName", info.versionName ?: "1.2.0")
             obj.put("versionCode", getPkgVersionCode(info))
             obj.put("repo", defaultRepo)
             obj.put("packageName", packageName)
@@ -232,7 +237,6 @@ class MainActivity : Activity() {
                     if (code == 200) {
                         releaseObj = JSONObject(body)
                     } else {
-                        // /latest が無い場合は全リリース一覧の先頭をフォールバック取得
                         val fb = httpGetJson("https://api.github.com/repos/$repo/releases?per_page=1")
                         code = fb.first
                         if (code == 200) {
@@ -249,7 +253,6 @@ class MainActivity : Activity() {
                         val name = releaseObj.optString("name", tag)
                         val notes = releaseObj.optString("body", "")
                         val htmlUrl = releaseObj.optString("html_url", "https://github.com/$repo/releases/latest")
-                        val publishedAt = releaseObj.optString("published_at", "")
                         var apkUrl = ""
                         val assets = releaseObj.optJSONArray("assets")
                         if (assets != null) {
@@ -265,7 +268,6 @@ class MainActivity : Activity() {
                         out.put("tag", tag)
                         out.put("name", name)
                         out.put("notes", notes)
-                        out.put("publishedAt", publishedAt)
                         out.put("apkUrl", apkUrl)
                         out.put("htmlUrl", htmlUrl)
                     }
@@ -285,9 +287,7 @@ class MainActivity : Activity() {
                     evalJs("window.onUpdateDownloadState && window.onUpdateDownloadState(${JSONObject.quote(startObj.toString())})")
 
                     val conn = openConnectionFollowRedirects(apkUrl)
-                    if (conn.responseCode !in 200..299) {
-                        throw Exception("HTTP ${conn.responseCode}")
-                    }
+                    if (conn.responseCode !in 200..299) throw Exception("HTTP ${conn.responseCode}")
                     val total = conn.contentLengthLong
                     val outDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: cacheDir
                     val apkFile = File(outDir, "tenibase-update.apk")

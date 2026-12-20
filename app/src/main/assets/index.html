@@ -6,7 +6,7 @@
 <title>テニベース</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
     background: #0b132b; color: #fff;
@@ -18,86 +18,145 @@
   /* 上部HUD */
   #hud {
     position: fixed; top: 0; left: 0; right: 0;
-    padding: 8px 10px 4px;
+    padding: 7px 9px 4px;
     pointer-events: none;
     display: none;
     z-index: 10;
   }
   .scoreboard {
+    pointer-events: auto;
     display: flex; align-items: center; justify-content: space-between;
-    background: rgba(11, 19, 43, 0.88);
-    border: 1.5px solid rgba(204, 255, 51, 0.45);
-    border-radius: 14px; padding: 7px 11px;
+    background: rgba(11, 19, 43, 0.9);
+    border: 1.5px solid rgba(204, 255, 51, 0.48);
+    border-radius: 13px; padding: 6px 10px;
     box-shadow: 0 4px 16px rgba(0,0,0,0.45);
     backdrop-filter: blur(6px);
   }
-  .score-block { display: flex; flex-direction: column; gap: 2px; min-width: 84px; }
-  .team-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; }
+  .score-block { display: flex; flex-direction: column; gap: 2px; min-width: 78px; }
+  .team-row { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 800; gap: 6px; }
   .team-you { color: #ccff33; }
   .team-cpu { color: #ff6b6b; }
-  .mid-info { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .mid-info { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .inning-badge {
     background: #1c2541; color: #ffd166;
-    font-size: 11px; font-weight: 900; padding: 2px 9px; border-radius: 99px;
+    font-size: 10.5px; font-weight: 900; padding: 2px 8px; border-radius: 99px;
     border: 1px solid rgba(255,209,102,0.5);
   }
-  .counts { display: flex; gap: 8px; font-size: 11px; font-weight: 800; }
-  .lamp-row { display: flex; align-items: center; gap: 3px; }
-  .lamp { width: 8px; height: 8px; border-radius: 50%; background: #33415c; }
+  .bso-box { display: flex; flex-direction: column; gap: 1.5px; margin-top: 2px; }
+  .lamp-row { display: flex; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 900; color: #cbd5e1; }
+  .lamp-lbl { width: 10px; text-align: center; }
+  .lamp { width: 7.5px; height: 7.5px; border-radius: 50%; background: #33415c; }
+  .lamp.b-on { background: #38b000; box-shadow: 0 0 6px #70e000; }
   .lamp.s-on { background: #ffd166; box-shadow: 0 0 6px #ffd166; }
   .lamp.o-on { background: #ef476f; box-shadow: 0 0 6px #ef476f; }
-  .diamond-wrap { position: relative; width: 44px; height: 40px; }
+
+  .right-hud { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .diamond-wrap { position: relative; width: 42px; height: 34px; }
   .base {
-    position: absolute; width: 11px; height: 11px;
+    position: absolute; width: 10px; height: 10px;
     background: #2b3a55; border: 1.5px solid #94a3b8; transform: rotate(45deg);
   }
   .base.on { background: #ccff33; border-color: #fff; box-shadow: 0 0 8px #ccff33; }
-  .b2 { top: 4px; left: 16px; } .b3 { top: 15px; left: 5px; } .b1 { top: 15px; left: 27px; }
+  .base.stealing { background: #ffd166; border-color: #fff; box-shadow: 0 0 10px #ffd166; }
+  .b2 { top: 2px; left: 16px; } .b3 { top: 12px; left: 5px; } .b1 { top: 12px; left: 27px; }
+
+  .stamina-mini {
+    width: 54px; height: 5px; background: rgba(255,255,255,0.16);
+    border-radius: 99px; overflow: hidden;
+  }
+  .stamina-fill { height: 100%; width: 100%; background: #72efdd; transition: width 0.25s; }
+
+  /* イニング別ミニスコア表（スコアボードタップで開閉） */
+  #lineScoreDropdown {
+    display: none; pointer-events: auto; margin-top: 5px;
+    background: rgba(11, 19, 43, 0.94); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 6px 8px; overflow-x: auto;
+  }
+  .line-tbl { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
+  .line-tbl th, .line-tbl td { padding: 2px 5px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .line-tbl th { color: #94a3b8; font-weight: 800; }
+  .line-tbl td.sum { color: #ffd166; font-weight: 900; border-left: 1px solid rgba(255,255,255,0.2); }
+
+  /* 実況テロップ */
+  #commentaryBar {
+    margin-top: 4px;
+    background: linear-gradient(90deg, rgba(11,19,43,0.88), rgba(28,37,65,0.86));
+    border-left: 3px solid #ffd166;
+    border-radius: 6px; padding: 4px 8px;
+    font-size: 11px; font-weight: 800; color: #f8fafc;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 
   #rallyBar {
-    margin-top: 5px; display: flex; justify-content: space-between; align-items: center; padding: 0 2px;
+    margin-top: 4px; display: flex; justify-content: space-between; align-items: center; padding: 0 2px;
   }
   .pill {
     background: rgba(11,19,43,0.78); border: 1px solid rgba(255,255,255,0.2);
-    border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 800;
+    border-radius: 99px; padding: 2px 8px; font-size: 10.5px; font-weight: 800;
   }
   #rallyPill { color: #72efdd; }
   #speedPill { color: #ffd166; }
   .mini-btn {
     pointer-events: auto; background: rgba(255,255,255,0.14);
     border: 1px solid rgba(255,255,255,0.28); color: #fff;
-    border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 700;
+    border-radius: 99px; padding: 2px 9px; font-size: 10.5px; font-weight: 700;
   }
 
-  /* 球種選択パネル（下側：P1 / 自分） */
+  /* 左手マルチタッチ戦術バー（攻撃時：強振・バント・盗塁） */
+  #tacticBar {
+    position: fixed; left: 10px; bottom: 44px;
+    display: none; flex-direction: column; gap: 7px; z-index: 16;
+  }
+  .tactic-btn {
+    width: 72px; padding: 9px 4px; border-radius: 12px;
+    border: 1.5px solid rgba(255,255,255,0.3);
+    background: rgba(11, 19, 43, 0.84);
+    color: #e2e8f0; font-size: 11.5px; font-weight: 900;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .tactic-btn span.sub { font-size: 9px; font-weight: 600; color: #94a3b8; }
+  .tactic-btn.active-power { background: rgba(239, 71, 111, 0.92); border-color: #ffd166; color: #fff; box-shadow: 0 0 12px rgba(239,71,111,0.7); }
+  .tactic-btn.active-bunt { background: rgba(56, 176, 0, 0.92); border-color: #ccff33; color: #fff; box-shadow: 0 0 12px rgba(204,255,51,0.6); }
+  .tactic-btn.active-steal { background: rgba(255, 209, 102, 0.95); border-color: #fff; color: #0b132b; box-shadow: 0 0 12px rgba(255,209,102,0.8); }
+  .tactic-btn.active-steal span.sub { color: #1e293b; }
+  .tactic-btn.disabled { opacity: 0.35; }
+
+  /* 球種＋コース選択パネル */
   .pitch-panel {
     position: fixed; left: 50%; transform: translateX(-50%);
-    width: 92%; max-width: 390px;
-    display: none; flex-direction: column; align-items: center; gap: 7px; z-index: 15;
+    width: 94%; max-width: 390px;
+    display: none; flex-direction: column; align-items: center; gap: 6px; z-index: 18;
   }
-  #pitchPanelBottom { bottom: 22px; }
-  #pitchPanelTop { top: 96px; transform: translateX(-50%) rotate(180deg); }
-  .pitch-title {
-    font-size: 12px; font-weight: 900; color: #ccff33;
-    background: rgba(11,19,43,0.88); padding: 4px 14px; border-radius: 99px;
-    border: 1px solid rgba(204,255,51,0.5);
+  #pitchPanelBottom { bottom: 16px; }
+  #pitchPanelTop { top: 122px; transform: translateX(-50%) rotate(180deg); }
+  .pitch-header {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    background: rgba(11,19,43,0.9); border: 1px solid rgba(204,255,51,0.45);
+    border-radius: 99px; padding: 3px 12px; font-size: 11px; font-weight: 900; color: #ccff33;
   }
-  .pitch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; width: 100%; }
+  .course-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; width: 100%; }
+  .course-btn {
+    padding: 7px 2px; border-radius: 9px; border: 1.5px solid rgba(255,255,255,0.22);
+    background: rgba(15,23,42,0.92); color: #cbd5e1; font-size: 11px; font-weight: 900;
+  }
+  .course-btn.active { background: #ffd166; color: #0b132b; border-color: #fff; }
+  .pitch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
   .pitch-btn {
-    padding: 11px 8px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.28);
-    background: linear-gradient(145deg, rgba(28,37,65,0.95), rgba(11,19,43,0.95));
+    padding: 9px 6px; border-radius: 11px; border: 1.5px solid rgba(255,255,255,0.28);
+    background: linear-gradient(145deg, rgba(28,37,65,0.96), rgba(11,19,43,0.96));
     color: #fff; font-weight: 900; font-size: 13px;
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
   }
   .pitch-btn:active { transform: scale(0.95); border-color: #ccff33; }
-  .pitch-sub { font-size: 10px; font-weight: 600; color: #94a3b8; }
+  .pitch-sub { font-size: 9.5px; font-weight: 600; color: #94a3b8; }
 
   /* オーバーレイ画面 */
   .overlay {
     position: fixed; inset: 0;
     background: radial-gradient(circle at 50% 20%, rgba(28,58,82,0.96), rgba(11,19,43,0.99));
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-    padding: 18px 18px 24px; z-index: 30; text-align: center;
+    padding: 16px 16px 24px; z-index: 30; text-align: center;
     overflow-y: auto; touch-action: pan-y;
   }
   .top-bar {
@@ -116,22 +175,21 @@
   .logo-badge {
     font-size: 11px; font-weight: 900; letter-spacing: 2px;
     color: #ccff33; background: rgba(204,255,51,0.12);
-    border: 1px solid rgba(204,255,51,0.4); padding: 3px 12px; border-radius: 99px;
+    border: 1px solid rgba(204,255,51,0.4); padding: 3px 11px; border-radius: 99px;
   }
   .title-text {
-    font-size: 40px; font-weight: 900; margin: 6px 0 2px; letter-spacing: 2px;
+    font-size: 38px; font-weight: 900; margin: 5px 0 2px; letter-spacing: 2px;
     background: linear-gradient(180deg, #ffffff 20%, #ccff33 100%);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
   }
-  .subtitle { font-size: 12px; color: #cbd5e1; margin: 0 0 12px; }
+  .subtitle { font-size: 11.5px; color: #cbd5e1; margin: 0 0 10px; }
 
-  /* モード切替タブ */
   .mode-tabs {
     display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;
-    width: 100%; max-width: 370px; margin-bottom: 10px;
+    width: 100%; max-width: 370px; margin-bottom: 9px;
   }
   .mode-tab {
-    padding: 9px 4px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.18);
+    padding: 8px 4px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.18);
     background: rgba(15,23,42,0.75); color: #94a3b8; font-size: 12px; font-weight: 900;
   }
   .mode-tab.active { background: rgba(204,255,51,0.18); border-color: #ccff33; color: #ccff33; }
@@ -139,113 +197,101 @@
   .card {
     width: 100%; max-width: 370px;
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 15px; padding: 12px; margin-bottom: 11px; text-align: left;
+    border-radius: 14px; padding: 11px; margin-bottom: 10px; text-align: left;
   }
-  .opt-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; gap: 6px; }
+  .opt-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
   .opt-row:last-child { margin-bottom: 0; }
   .opt-label { font-size: 12px; font-weight: 800; color: #e2e8f0; white-space: nowrap; }
   .seg-group { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
   .seg-btn {
-    padding: 6px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+    padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
     background: rgba(15,23,42,0.75); color: #94a3b8; font-size: 11.5px; font-weight: 800;
   }
   .seg-btn.active { background: #ccff33; color: #0b132b; border-color: #ccff33; }
   .diff-desc {
     font-size: 11px; color: #72efdd; background: rgba(0,0,0,0.26);
-    padding: 7px 9px; border-radius: 8px; margin-top: 4px; line-height: 1.45;
+    padding: 6px 8px; border-radius: 8px; margin-top: 4px; line-height: 1.45;
   }
 
   .primary-btn {
-    width: 100%; max-width: 370px; padding: 14px; border-radius: 14px; border: none;
+    width: 100%; max-width: 370px; padding: 13px; border-radius: 14px; border: none;
     background: linear-gradient(135deg, #ccff33, #38b000);
-    color: #081c15; font-size: 17px; font-weight: 900; letter-spacing: 1px;
-    box-shadow: 0 6px 18px rgba(204,255,51,0.3); margin-bottom: 10px;
+    color: #081c15; font-size: 16.5px; font-weight: 900; letter-spacing: 1px;
+    box-shadow: 0 6px 18px rgba(204,255,51,0.3); margin-bottom: 9px;
   }
   .primary-btn:active { transform: scale(0.97); }
   .sub-btn {
-    width: 100%; padding: 10px; border-radius: 10px;
+    width: 100%; padding: 9px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.08);
-    color: #fff; font-size: 13px; font-weight: 800; margin-top: 6px;
+    color: #fff; font-size: 12.5px; font-weight: 800; margin-top: 6px;
   }
-  .danger-btn {
-    border-color: rgba(239,71,111,0.6); background: rgba(239,71,111,0.18); color: #ff8fa3;
-  }
+  .danger-btn { border-color: rgba(239,71,111,0.6); background: rgba(239,71,111,0.18); color: #ff8fa3; }
 
   .input-box {
-    width: 100%; padding: 10px 12px; border-radius: 10px;
+    width: 100%; padding: 9px 11px; border-radius: 10px;
     border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.35);
-    color: #fff; font-size: 15px; font-weight: 800; outline: none;
+    color: #fff; font-size: 14px; font-weight: 800; outline: none;
     user-select: text; -webkit-user-select: text; touch-action: auto;
   }
   .room-code-big {
-    font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #ffd166;
-    text-align: center; background: rgba(0,0,0,0.35); padding: 10px; border-radius: 12px; margin: 8px 0;
+    font-size: 30px; font-weight: 900; letter-spacing: 6px; color: #ffd166;
+    text-align: center; background: rgba(0,0,0,0.35); padding: 9px; border-radius: 12px; margin: 7px 0;
   }
 
   .guide-box {
     width: 100%; max-width: 370px; text-align: left;
     font-size: 11px; color: #cbd5e1; line-height: 1.55;
-    background: rgba(0,0,0,0.28); padding: 10px 12px; border-radius: 12px;
+    background: rgba(0,0,0,0.28); padding: 10px 11px; border-radius: 12px;
   }
   .guide-box b { color: #ccff33; }
-  .ver-footer {
-    margin-top: 12px; font-size: 11px; color: #64748b; padding: 6px 14px;
-  }
+  .ver-footer { margin-top: 10px; font-size: 11px; color: #64748b; padding: 6px 14px; }
 
-  /* モーダル（設定＆アプデ・管理者パネル） */
+  /* モーダル */
   .modal {
-    position: fixed; inset: 0; background: rgba(5, 10, 24, 0.92);
+    position: fixed; inset: 0; background: rgba(5, 10, 24, 0.94);
     display: none; flex-direction: column; align-items: center; justify-content: flex-start;
     padding: 18px; z-index: 50; overflow-y: auto; touch-action: pan-y;
   }
   .modal-head {
     width: 100%; max-width: 370px; display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 11px;
   }
-  .modal-title { font-size: 18px; font-weight: 900; color: #ccff33; }
+  .modal-title { font-size: 17px; font-weight: 900; color: #ccff33; }
   .progress-wrap {
     width: 100%; height: 10px; background: rgba(255,255,255,0.12);
     border-radius: 99px; overflow: hidden; margin: 8px 0; display: none;
   }
   .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #ccff33, #72efdd); transition: width 0.2s; }
-
-  .slider-row { margin-bottom: 10px; }
-  .slider-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+  .slider-row { margin-bottom: 9px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 3px; }
   input[type=range] { width: 100%; accent-color: #ccff33; touch-action: pan-x; }
   .toggle-row {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 12.5px; font-weight: 800;
+    padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 12px; font-weight: 800;
   }
   .toggle-row:last-child { border-bottom: none; }
 
   #resultScreen { display: none; justify-content: center; }
-  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .stat-item { background: rgba(0,0,0,0.3); padding: 8px; border-radius: 10px; text-align: center; }
-  .stat-num { font-size: 20px; font-weight: 900; color: #ffd166; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
+  .stat-item { background: rgba(0,0,0,0.3); padding: 7px; border-radius: 10px; text-align: center; }
+  .stat-num { font-size: 19px; font-weight: 900; color: #ffd166; }
   .stat-lbl { font-size: 10px; color: #94a3b8; }
 
   #hintToast {
-    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(11,19,43,0.82); color: #e2e8f0;
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(11,19,43,0.84); color: #e2e8f0;
     border: 1px solid rgba(255,255,255,0.2); border-radius: 99px;
-    padding: 5px 14px; font-size: 11.5px; font-weight: 700;
+    padding: 4px 13px; font-size: 11px; font-weight: 700;
     pointer-events: none; display: none; z-index: 12; white-space: nowrap;
   }
   #p2HintToast {
-    position: fixed; top: 94px; left: 50%; transform: translateX(-50%) rotate(180deg);
+    position: fixed; top: 120px; left: 50%; transform: translateX(-50%) rotate(180deg);
     background: rgba(153,27,27,0.85); color: #fff;
     border: 1px solid rgba(255,255,255,0.25); border-radius: 99px;
-    padding: 4px 14px; font-size: 11px; font-weight: 800;
+    padding: 3px 12px; font-size: 10.5px; font-weight: 800;
     pointer-events: none; display: none; z-index: 12; white-space: nowrap;
   }
 </style>
-
-<meta name="theme-color" content="#0b132b">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="./manifest.json">
-<link rel="apple-touch-icon" href="./icon-192.png">
-
 </head>
 <body>
 
@@ -253,59 +299,101 @@
 
 <!-- ゲーム中HUD -->
 <div id="hud">
-  <div class="scoreboard">
+  <div class="scoreboard" onpointerdown="toggleLineScore(event)">
     <div class="score-block">
       <div class="team-row team-you"><span id="labelP1">YOU</span><span id="scoreYou">0</span></div>
-      <div class="team-row team-cpu"><span id="labelP2">CPU</span><span id="scoreCpu">0</span></div>
+      <div class="team-row team-cpu"><span id="labelP2">BOT</span><span id="scoreCpu">0</span></div>
     </div>
     <div class="mid-info">
-      <div class="inning-badge" id="inningText">1回 表</div>
-      <div class="counts">
-        <div class="lamp-row">S <span class="lamp" id="s1"></span><span class="lamp" id="s2"></span></div>
-        <div class="lamp-row">O <span class="lamp" id="o1"></span><span class="lamp" id="o2"></span></div>
+      <div class="inning-badge" id="inningText">1回表</div>
+      <div class="bso-box">
+        <div class="lamp-row"><span class="lamp-lbl" style="color:#70e000;">B</span><span class="lamp" id="b1"></span><span class="lamp" id="b2"></span><span class="lamp" id="b3"></span></div>
+        <div class="lamp-row"><span class="lamp-lbl" style="color:#ffd166;">S</span><span class="lamp" id="s1"></span><span class="lamp" id="s2"></span></div>
+        <div class="lamp-row"><span class="lamp-lbl" style="color:#ef476f;">O</span><span class="lamp" id="o1"></span><span class="lamp" id="o2"></span></div>
       </div>
     </div>
-    <div class="diamond-wrap">
-      <div class="base b2" id="base2"></div>
-      <div class="base b3" id="base3"></div>
-      <div class="base b1" id="base1"></div>
+    <div class="right-hud">
+      <div class="diamond-wrap">
+        <div class="base b2" id="base2"></div>
+        <div class="base b3" id="base3"></div>
+        <div class="base b1" id="base1"></div>
+      </div>
+      <div class="stamina-mini" title="投手スタミナ"><div class="stamina-fill" id="staminaMiniBar"></div></div>
     </div>
   </div>
+
+  <!-- タップで開閉するイニング別スコア表 -->
+  <div id="lineScoreDropdown" onpointerdown="event.stopPropagation()"></div>
+
+  <!-- 実況テロップ -->
+  <div id="commentaryBar">🎙️ プレイボール！熱戦の幕開けだ！</div>
+
   <div id="rallyBar">
     <div style="display:flex; gap:5px;">
       <span class="pill" id="rallyPill">RALLY 0</span>
       <span class="pill" id="speedPill">0 km/h</span>
     </div>
     <div style="display:flex; gap:5px;">
-      <button class="mini-btn" id="hudAdminBtn" style="display:none; color:#ffd166;" onclick="openAdminModal()">👑 管理</button>
-      <button class="mini-btn" onclick="returnToTitle()">タイトル</button>
+      <button class="mini-btn" id="hudAdminBtn" style="display:none; color:#ffd166;" onpointerdown="event.stopPropagation(); openAdminModal()">👑 管理</button>
+      <button class="mini-btn" onpointerdown="event.stopPropagation(); returnToTitle()">タイトル</button>
     </div>
   </div>
 </div>
 
-<!-- 球種選択パネル（下側：P1） -->
-<div id="pitchPanelBottom" class="pitch-panel">
-  <div class="pitch-title">P1 サーブ球種を選んで投球！</div>
+<!-- 左手マルチタッチ戦術バー（攻撃時に使用・右手スワイプと完全独立） -->
+<div id="tacticBar">
+  <button class="tactic-btn" id="btnPower" onpointerdown="toggleTactic('power', event)">
+    🔥 強振<span class="sub">長打UP</span>
+  </button>
+  <button class="tactic-btn" id="btnBunt" onpointerdown="toggleTactic('bunt', event)">
+    🍃 バント<span class="sub">ネット際</span>
+  </button>
+  <button class="tactic-btn disabled" id="btnSteal" onpointerdown="toggleSteal(event)">
+    🏃 盗塁<span class="sub">進塁狙い</span>
+  </button>
+</div>
+
+<!-- 球種＆コース選択パネル（下側：P1 / 自分） -->
+<div id="pitchPanelBottom" class="pitch-panel" onpointerdown="event.stopPropagation()">
+  <div class="pitch-header">
+    <span>コース＆球種を選んで投球！</span>
+    <span id="p1StaminaTxt">スタミナ 100%</span>
+  </div>
+  <div class="course-row" id="courseRowBottom">
+    <button class="course-btn" onpointerdown="selectCourse('bottom','in',this,event)">⬅ 内角</button>
+    <button class="course-btn active" onpointerdown="selectCourse('bottom','mid',this,event)">● 真ん中</button>
+    <button class="course-btn" onpointerdown="selectCourse('bottom','out',this,event)">➡ 外角</button>
+    <button class="course-btn" onpointerdown="selectCourse('bottom','ball',this,event)">🌀 ボール球</button>
+  </div>
   <div class="pitch-grid">
-    <button class="pitch-btn" onclick="triggerServe('player','fast')">🔥 ストレート<span class="pitch-sub">高速フラット</span></button>
-    <button class="pitch-btn" onclick="triggerServe('player','curve')">🌀 カーブ<span class="pitch-sub">大きく横変化</span></button>
-    <button class="pitch-btn" onclick="triggerServe('player','fork')">⚡ フォーク<span class="pitch-sub">手前で急落下</span></button>
-    <button class="pitch-btn" onclick="triggerServe('player','drop')">🍃 ドロップ<span class="pitch-sub">緩急チェンジ</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('player','fast',event)">🔥 ストレート<span class="pitch-sub">高速 (-14体力)</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('player','curve',event)">🌀 カーブ<span class="pitch-sub">横変化 (-8体力)</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('player','fork',event)">⚡ フォーク<span class="pitch-sub">急落下 (-10体力)</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('player','drop',event)">🍃 ドロップ<span class="pitch-sub">緩急 (-5体力)</span></button>
   </div>
 </div>
 
-<!-- 球種選択パネル（上側・180度回転：対面2PのP2用） -->
-<div id="pitchPanelTop" class="pitch-panel">
-  <div class="pitch-title" style="color:#ff8fa3; border-color:#ff8fa3;">P2 サーブ球種を選んで投球！</div>
+<!-- 球種＆コース選択パネル（上側・180度回転：対面2PのP2用） -->
+<div id="pitchPanelTop" class="pitch-panel" onpointerdown="event.stopPropagation()">
+  <div class="pitch-header" style="color:#ff8fa3; border-color:#ff8fa3;">
+    <span>P2 コース＆球種選択</span>
+    <span id="p2StaminaTxt">スタミナ 100%</span>
+  </div>
+  <div class="course-row" id="courseRowTop">
+    <button class="course-btn" onpointerdown="selectCourse('top','in',this,event)">⬅ 内角</button>
+    <button class="course-btn active" onpointerdown="selectCourse('top','mid',this,event)">● 真ん中</button>
+    <button class="course-btn" onpointerdown="selectCourse('top','out',this,event)">➡ 外角</button>
+    <button class="course-btn" onpointerdown="selectCourse('top','ball',this,event)">🌀 ボール球</button>
+  </div>
   <div class="pitch-grid">
-    <button class="pitch-btn" onclick="triggerServe('p2','fast')">🔥 ストレート<span class="pitch-sub">高速フラット</span></button>
-    <button class="pitch-btn" onclick="triggerServe('p2','curve')">🌀 カーブ<span class="pitch-sub">大きく横変化</span></button>
-    <button class="pitch-btn" onclick="triggerServe('p2','fork')">⚡ フォーク<span class="pitch-sub">手前で急落下</span></button>
-    <button class="pitch-btn" onclick="triggerServe('p2','drop')">🍃 ドロップ<span class="pitch-sub">緩急チェンジ</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('p2','fast',event)">🔥 ストレート<span class="pitch-sub">高速</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('p2','curve',event)">🌀 カーブ<span class="pitch-sub">横変化</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('p2','fork',event)">⚡ フォーク<span class="pitch-sub">急落下</span></button>
+    <button class="pitch-btn" onpointerdown="triggerServe('p2','drop',event)">🍃 ドロップ<span class="pitch-sub">緩急</span></button>
   </div>
 </div>
 
-<div id="hintToast">光るリングに合わせてタップ or スワイプ！</div>
+<div id="hintToast">枠内を見極めてタップ or スワイプ！</div>
 <div id="p2HintToast">P2エリア：上半分をタップ/スワイプで打撃！</div>
 
 <!-- タイトル画面 -->
@@ -316,16 +404,14 @@
   </div>
 
   <h1 class="title-text">テニベース</h1>
-  <p class="subtitle">魔球を打ち返し、ラリーを制してホームランを叩き込め！</p>
+  <p class="subtitle">選球眼・バント・盗塁・魔球ラリーで勝利を掴め！</p>
 
-  <!-- 対戦モード切替 -->
   <div class="mode-tabs">
     <button class="mode-tab active" onclick="selectPlayMode('bot', this)">🤖 Bot対戦</button>
     <button class="mode-tab" onclick="selectPlayMode('local2p', this)">👥 対面2P</button>
     <button class="mode-tab" onclick="selectPlayMode('online', this)">🌐 オンライン</button>
   </div>
 
-  <!-- 共通オプション＆モード別設定 -->
   <div class="card">
     <div class="opt-row">
       <span class="opt-label">イニング数</span>
@@ -336,7 +422,6 @@
       </div>
     </div>
 
-    <!-- Bot難易度ブロック -->
     <div id="botOptBlock">
       <div class="opt-row">
         <span class="opt-label">Bot難易度</span>
@@ -347,18 +432,16 @@
           <button class="seg-btn" onclick="setBotDiff(3,this)">最強</button>
         </div>
       </div>
-      <div class="diff-desc" id="diffDesc">中級：標準スピード＆変化球も織り交ぜるバランス型AI。</div>
+      <div class="diff-desc" id="diffDesc">中級：ボール球も交えた配球＆標準の野手守備。</div>
     </div>
 
-    <!-- 対面2Pブロック -->
     <div id="local2pBlock" style="display:none;">
       <div class="diff-desc" style="color:#ffd166;">
-        📱 <b>1台のスマホで2人対戦！</b><br>
-        下半分がP1（先攻）、上半分（180度回転）がP2（後攻）になります。向かい合ってタップ＆スワイプで勝負！
+        📱 <b>1台2人・完全マルチタッチ対応！</b><br>
+        下半分がP1（先攻）、上半分（180度回転）がP2（後攻）。コース＆球種の読み合いと同時スワイプで勝負！
       </div>
     </div>
 
-    <!-- オンライン対戦ブロック -->
     <div id="onlineBlock" style="display:none;">
       <div id="onlineLobbyMenu">
         <button class="sub-btn" style="border-color:#ccff33; color:#ccff33;" onclick="createOnlineRoom()">🏠 部屋を作る（ホスト・先攻）</button>
@@ -370,7 +453,7 @@
       <div id="onlineWaitingBox" style="display:none; text-align:center;">
         <div style="font-size:12px; color:#72efdd; font-weight:800;" id="onlineStatusText">サーバー接続中...</div>
         <div class="room-code-big" id="displayRoomCode">----</div>
-        <div style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">この4桁コードを友達に伝えて「参加」してもらおう！</div>
+        <div style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">4桁コードを友達に伝えて「参加」してもらおう！</div>
         <button class="sub-btn danger-btn" onclick="disconnectOnline()">キャンセル</button>
       </div>
     </div>
@@ -383,31 +466,26 @@
 
   <button class="primary-btn" id="mainStartBtn" onclick="startLocalMatch()">プレイボール！</button>
 
-  
-  <div id="webOnlyApkBox" style="display:none; width:100%; max-width:370px; margin-bottom:10px;">
-    <a href="https://github.com/astetris/tenibase/releases/latest/download/tenibase.apk" style="display:block; width:100%; padding:11px; border-radius:12px; border:1px solid rgba(114,239,221,0.5); background:rgba(114,239,221,0.12); color:#72efdd; font-size:13px; font-weight:900; text-decoration:none; text-align:center;">
-      📱 Android版アプリ(APK)をダウンロード
-    </a>
-  </div>
-
   <div class="guide-box">
-    <b>【操作ガイド】</b><br>
-    ・ボールが光るリングに入ったら<b>タップ or 上スワイプ</b>で打撃！<br>
-    ・左右スワイプでコース打ち分け、ジャストで<b>スマッシュ</b>＆ラリー加速。<br>
-    ・奥に決めるほど長打、フェンス越えで<b>ホームラン</b>！3アウトで攻守交代。
+    <b>【v1.2 野球×テニス操作】</b><br>
+    ・<b>選球眼</b>：点線枠の外は「ボール球」！4ボールで四球出塁。<br>
+    ・<b>マルチタッチ戦術</b>：左手で<b>強振・バント・盗塁</b>を押しつつ右手で打撃！<br>
+    ・<b>野手＆併殺</b>：2人の野手の間を抜けば長打！浅いゴロはゲッツー、深いフライは犠牲フライに！<br>
+    ・<b>ファウル</b>：サイドライン外はファウル（2S後は粘れる）。
   </div>
 
   <div class="ver-footer" onclick="onVersionTap()">
-    テニベース <span id="verLabel">v1.1.0</span> <span id="adminBadge" style="color:#ffd166; display:none;">[管理者ON]</span>
+    テニベース <span id="verLabel">v1.2.0</span> <span id="adminBadge" style="color:#ffd166; display:none;">[管理者ON]</span>
   </div>
 </div>
 
 <!-- 試合結果画面 -->
 <div id="resultScreen" class="overlay">
   <div class="logo-badge" id="resBadge">GAME SET</div>
-  <h1 class="title-text" id="resTitle" style="font-size:38px;">YOU WIN!</h1>
-  <p class="subtitle" id="resScore" style="font-size:22px; font-weight:900; color:#fff; margin:10px 0 16px;">5 - 2</p>
+  <h1 class="title-text" id="resTitle" style="font-size:36px;">YOU WIN!</h1>
+  <p class="subtitle" id="resScore" style="font-size:21px; font-weight:900; color:#fff; margin:8px 0 12px;">5 - 2</p>
   <div class="card">
+    <div id="resultLineScore" style="overflow-x:auto; margin-bottom:8px;"></div>
     <div class="stat-grid">
       <div class="stat-item"><div class="stat-num" id="stHits">0</div><div class="stat-lbl">ヒット</div></div>
       <div class="stat-item"><div class="stat-num" id="stHr">0</div><div class="stat-lbl">ホームラン</div></div>
@@ -425,11 +503,10 @@
     <span class="modal-title">⚙️ 設定・アップデート</span>
     <button class="icon-btn" onclick="closeModal('settingsModal')">閉じる</button>
   </div>
-
   <div class="card">
     <div class="opt-label" style="color:#72efdd; margin-bottom:6px;">📦 アプリ更新（GitHub Releases）</div>
     <div style="font-size:12px; color:#cbd5e1; line-height:1.5;">
-      現在バージョン：<b id="curVerText">v1.1.0</b><br>
+      現在バージョン：<b id="curVerText">v1.2.0</b><br>
       ステータス：<span id="updateStatusText" style="color:#ffd166;">未確認</span>
     </div>
     <div class="progress-wrap" id="dlProgressWrap"><div class="progress-bar" id="dlProgressBar"></div></div>
@@ -438,22 +515,14 @@
     <button class="sub-btn" id="installUpdateBtn" style="display:none; background:#ccff33; color:#081c15; border:none;" onclick="startApkDownload()">⬇️ アプリ内でダウンロード＆更新</button>
     <button class="sub-btn" id="browserDlBtn" style="display:none;" onclick="openReleaseInBrowser()">🌐 ブラウザでAPKを開く</button>
   </div>
-
   <div class="card">
     <div class="opt-label" style="color:#72efdd; margin-bottom:6px;">🔊 サウンド＆バイブ</div>
-    <div class="toggle-row">
-      <span>効果音 (SE)</span>
-      <input type="checkbox" id="chkSfx" checked onchange="saveSettings()">
-    </div>
-    <div class="toggle-row">
-      <span>打撃バイブレーション</span>
-      <input type="checkbox" id="chkVib" checked onchange="saveSettings()">
-    </div>
+    <div class="toggle-row"><span>効果音 (SE)</span><input type="checkbox" id="chkSfx" checked onchange="saveSettings()"></div>
+    <div class="toggle-row"><span>打撃バイブレーション</span><input type="checkbox" id="chkVib" checked onchange="saveSettings()"></div>
   </div>
-
   <div class="card">
     <div class="opt-label" style="color:#ffd166; margin-bottom:6px;">🔑 管理者モード</div>
-    <div style="font-size:11px; color:#94a3b8; margin-bottom:8px;">デバッグ調整・Botチューニング・強制試合操作・接続先設定が使えます。</div>
+    <div style="font-size:11px; color:#94a3b8; margin-bottom:8px;">デバッグ調整・Botチューニング・試合操作・接続先設定が使えます。</div>
     <button class="sub-btn" style="border-color:#ffd166; color:#ffd166;" onclick="requestAdminAccess()">👑 管理者パネルを開く</button>
   </div>
 </div>
@@ -476,7 +545,6 @@
     <span class="modal-title">👑 管理者コントロールパネル</span>
     <button class="icon-btn" onclick="closeModal('adminModal')">閉じる</button>
   </div>
-
   <div class="card">
     <div class="opt-label" style="color:#ffd166; margin-bottom:8px;">⚡ リアルタイム調整＆チート</div>
     <div class="slider-row">
@@ -488,30 +556,25 @@
       <input type="range" min="0.6" max="2.5" step="0.1" id="rngHitWindow" oninput="syncAdminInputs()">
     </div>
     <div class="slider-row">
-      <div class="slider-head"><span>Bot反応速度倍率</span><span id="valBotSpeed">1.0x</span></div>
+      <div class="slider-head"><span>Bot＆野手速度倍率</span><span id="valBotSpeed">1.0x</span></div>
       <input type="range" min="0.4" max="2.0" step="0.1" id="rngBotSpeed" oninput="syncAdminInputs()">
     </div>
-    <div class="toggle-row">
-      <span>💥 常時スマッシュモード</span>
-      <input type="checkbox" id="chkAlwaysSmash" onchange="syncAdminInputs()">
-    </div>
-    <div class="toggle-row">
-      <span>🎆 確定ホームランモード（攻撃時）</span>
-      <input type="checkbox" id="chkAlwaysHr" onchange="syncAdminInputs()">
-    </div>
+    <div class="toggle-row"><span>💥 常時スマッシュモード</span><input type="checkbox" id="chkAlwaysSmash" onchange="syncAdminInputs()"></div>
+    <div class="toggle-row"><span>🎆 確定ホームランモード</span><input type="checkbox" id="chkAlwaysHr" onchange="syncAdminInputs()"></div>
+    <div class="toggle-row"><span>🔋 投手スタミナ無限</span><input type="checkbox" id="chkInfStamina" onchange="syncAdminInputs()"></div>
     <button class="sub-btn" onclick="resetAdminParams()">パラメータを標準に戻す</button>
   </div>
-
   <div class="card">
     <div class="opt-label" style="color:#72efdd; margin-bottom:6px;">🎮 試合コントロール（プレイ中用）</div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-      <button class="sub-btn" onclick="adminMatchAction('you+1')">YOU +1点</button>
-      <button class="sub-btn" onclick="adminMatchAction('cpu+1')">相手 +1点</button>
+      <button class="sub-btn" onclick="adminMatchAction('you+1')">先攻 +1点</button>
+      <button class="sub-btn" onclick="adminMatchAction('cpu+1')">後攻 +1点</button>
+      <button class="sub-btn" onclick="adminMatchAction('basesLoaded')">満塁セット</button>
+      <button class="sub-btn" onclick="adminMatchAction('fullCount')">フルカウント</button>
       <button class="sub-btn" onclick="adminMatchAction('change')">強制チェンジ</button>
       <button class="sub-btn danger-btn" onclick="adminMatchAction('finish')">即試合終了</button>
     </div>
   </div>
-
   <div class="card">
     <div class="opt-label" style="color:#ccff33; margin-bottom:6px;">🔧 システム・通信・セキュリティ</div>
     <div style="font-size:11px; color:#94a3b8; margin-bottom:4px;">アプデ確認リポジトリ (owner/repo)</div>
@@ -527,8 +590,8 @@
 </div>
 
 <script>
-// ===== アプリ基本情報・永続データ =====
-let APP_INFO = { versionName: '1.1.0', versionCode: 2, repo: 'astetris/tenibase' };
+// ===== アプリ情報＆永続設定 =====
+let APP_INFO = { versionName: '1.2.0', versionCode: 3, repo: 'astetris/tenibase' };
 try {
   if (window.AndroidBridge && typeof window.AndroidBridge.getAppInfo === 'function') {
     APP_INFO = JSON.parse(window.AndroidBridge.getAppInfo());
@@ -536,20 +599,13 @@ try {
 } catch (_) {}
 
 let userCfg = Object.assign({
-  sfx: true,
-  vib: true,
-  repo: APP_INFO.repo,
-  brokerUrl: 'wss://broker.emqx.io:8084/mqtt',
-  adminPin: '7777'
+  sfx: true, vib: true, repo: APP_INFO.repo,
+  brokerUrl: 'wss://broker.emqx.io:8084/mqtt', adminPin: '7777'
 }, JSON.parse(localStorage.getItem('tenibase_cfg_v2') || '{}'));
 
 let adminCfg = Object.assign({
-  unlocked: false,
-  speedMult: 1.0,
-  hitWindow: 1.0,
-  botSpeedMult: 1.0,
-  alwaysSmash: false,
-  alwaysHr: false
+  unlocked: false, speedMult: 1.0, hitWindow: 1.0, botSpeedMult: 1.0,
+  alwaysSmash: false, alwaysHr: false, infStamina: false
 }, JSON.parse(localStorage.getItem('tenibase_admin_v2') || '{}'));
 
 let save = Object.assign({ wins: 0, losses: 0, maxHr: 0 }, JSON.parse(localStorage.getItem('tenibase_save_v1') || '{}'));
@@ -572,39 +628,29 @@ function updateRecordUI() {
 }
 updateRecordUI();
 
-// ===== Bot 4段階難易度プロファイル =====
+// ===== Bot 4段階プロファイル =====
 const BOT_PROFILES = [
-  {
-    name: '初級',
-    desc: '初級：球速おそめ＆ストレート中心。ミスも多く練習にぴったり！',
-    speed: 0.78, cpuMove: 2.0, reach: 0.22,
-    missNormal: 0.28, missSmash: 0.65, smashReturn: 0.05,
-    weights: [0.65, 0.15, 0.10, 0.10]
-  },
-  {
-    name: '中級',
-    desc: '中級：標準スピード＆変化球も織り交ぜるバランス型AI。',
-    speed: 1.00, cpuMove: 3.2, reach: 0.32,
-    missNormal: 0.12, missSmash: 0.36, smashReturn: 0.25,
-    weights: [0.35, 0.25, 0.25, 0.15]
-  },
-  {
-    name: '上級',
-    desc: '上級：鋭い変化球とコーナー狙い。スマッシュの打ち合いが熱い！',
-    speed: 1.18, cpuMove: 4.4, reach: 0.43,
-    missNormal: 0.04, missSmash: 0.18, smashReturn: 0.50,
-    weights: [0.25, 0.30, 0.28, 0.17]
-  },
-  {
-    name: '最強',
-    desc: '最強（ゴッド）：超高速魔球＆鉄壁守備！完璧なスマッシュで崩せ！',
-    speed: 1.36, cpuMove: 5.8, reach: 0.54,
-    missNormal: 0.01, missSmash: 0.08, smashReturn: 0.78,
-    weights: [0.22, 0.28, 0.28, 0.22]
-  }
+  { name: '初級', desc: '初級：ストレート中心＆野手の守備もゆるやか。練習に最適！',
+    speed: 0.80, cpuMove: 2.0, fielderSpeed: 0.72, reach: 0.22,
+    missNormal: 0.28, missSmash: 0.65, smashReturn: 0.05, ballPitchRate: 0.14,
+    weights: [0.62, 0.16, 0.12, 0.10] },
+  { name: '中級', desc: '中級：ボール球も交えた配球＆標準の野手守備。',
+    speed: 1.00, cpuMove: 3.1, fielderSpeed: 0.96, reach: 0.31,
+    missNormal: 0.13, missSmash: 0.38, smashReturn: 0.24, ballPitchRate: 0.22,
+    weights: [0.35, 0.25, 0.25, 0.15] },
+  { name: '上級', desc: '上級：コーナーを突く変化球＆鉄壁の外野シフト！',
+    speed: 1.18, cpuMove: 4.3, fielderSpeed: 1.24, reach: 0.41,
+    missNormal: 0.05, missSmash: 0.20, smashReturn: 0.48, ballPitchRate: 0.28,
+    weights: [0.25, 0.30, 0.28, 0.17] },
+  { name: '最強', desc: '最強（ゴッド）：超高速魔球＋絶妙な外し球＋高速野手陣！',
+    speed: 1.34, cpuMove: 5.5, fielderSpeed: 1.48, reach: 0.50,
+    missNormal: 0.02, missSmash: 0.10, smashReturn: 0.74, ballPitchRate: 0.32,
+    weights: [0.22, 0.28, 0.28, 0.22] }
 ];
 
 const opts = { playMode: 'bot', innings: 3, diff: 1 };
+let selectedCourseBottom = 'mid';
+let selectedCourseTop = 'mid';
 
 function selectPlayMode(pm, btn) {
   opts.playMode = pm;
@@ -616,13 +662,11 @@ function selectPlayMode(pm, btn) {
   document.getElementById('mainStartBtn').style.display = pm === 'online' ? 'none' : 'block';
   document.getElementById('mainStartBtn').textContent = pm === 'local2p' ? '2人対戦スタート！' : 'プレイボール！';
 }
-
 function setOpt(key, val, btn) {
   opts[key] = val;
   Array.from(btn.parentElement.children).forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
 }
-
 function setBotDiff(d, btn) {
   opts.diff = d;
   Array.from(btn.parentElement.children).forEach(b => b.classList.remove('active'));
@@ -639,17 +683,13 @@ function initAudio() {
 }
 function vib(ms) {
   if (!userCfg.vib) return;
-  if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === 'function') {
-    window.AndroidBridge.vibrate(ms);
-  } else if (navigator.vibrate) {
-    navigator.vibrate(ms);
-  }
+  if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === 'function') window.AndroidBridge.vibrate(ms);
+  else if (navigator.vibrate) navigator.vibrate(ms);
 }
 function playTone(freq, endFreq, dur, type='sine', vol=0.22) {
   if (!userCfg.sfx || !actx) return;
   const now = actx.currentTime;
-  const osc = actx.createOscillator();
-  const g = actx.createGain();
+  const osc = actx.createOscillator(), g = actx.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, now);
   osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
@@ -660,24 +700,20 @@ function playTone(freq, endFreq, dur, type='sine', vol=0.22) {
 }
 const SFX = {
   hit: () => { playTone(320, 140, 0.09, 'triangle', 0.3); playTone(760, 220, 0.06, 'sine', 0.18); vib(22); },
+  bunt: () => { playTone(220, 110, 0.07, 'sine', 0.22); vib(12); },
   smash: () => { playTone(620, 180, 0.16, 'sawtooth', 0.25); playTone(1250, 420, 0.18, 'triangle', 0.28); vib(60); },
-  bounce: () => { playTone(160, 75, 0.06, 'sine', 0.15); },
+  bounce: () => { playTone(160, 75, 0.06, 'sine', 0.14); },
   swing: () => { playTone(400, 120, 0.11, 'sine', 0.1); },
-  out: () => { playTone(260, 130, 0.25, 'sawtooth', 0.18); vib(40); },
-  hr: () => {
-    [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, f*1.02, 0.28, 'triangle', 0.26), i * 95));
-    vib(150);
-  },
-  score: () => {
-    playTone(587, 880, 0.18, 'triangle', 0.22);
-    setTimeout(() => playTone(880, 1174, 0.24, 'triangle', 0.22), 110);
-    vib(70);
-  }
+  ball: () => { playTone(380, 520, 0.11, 'sine', 0.14); },
+  foul: () => { playTone(520, 300, 0.14, 'square', 0.12); vib(20); },
+  out: () => { playTone(260, 125, 0.26, 'sawtooth', 0.18); vib(45); },
+  steal: () => { playTone(520, 780, 0.12, 'triangle', 0.2); setTimeout(() => playTone(780, 1040, 0.16, 'triangle', 0.2), 90); vib(40); },
+  hr: () => { [523,659,784,1046].forEach((f,i)=>setTimeout(()=>playTone(f,f*1.02,0.28,'triangle',0.26),i*95)); vib(150); },
+  score: () => { playTone(587, 880, 0.18, 'triangle', 0.22); setTimeout(() => playTone(880, 1174, 0.24, 'triangle', 0.22), 110); vib(70); }
 };
 
-// ===== アップデート機能（GitHub Releases） =====
+// ===== アップデート機能 =====
 let latestRelease = null;
-
 function compareSemver(a, b) {
   const pa = String(a).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
   const pb = String(b).replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
@@ -687,102 +723,70 @@ function compareSemver(a, b) {
   }
   return 0;
 }
-
 function runUpdateCheck(manual=false) {
   document.getElementById('updateStatusText').textContent = 'GitHubへ確認中...';
   if (window.AndroidBridge && typeof window.AndroidBridge.checkUpdate === 'function') {
     window.AndroidBridge.checkUpdate(userCfg.repo);
   } else {
-    // ブラウザプレビュー時のフォールバック
     fetch(`https://api.github.com/repos/${userCfg.repo}/releases/latest`)
       .then(r => r.json())
       .then(d => {
         const apk = (d.assets || []).find(a => a.name.endsWith('.apk'));
         window.onUpdateCheckResult(JSON.stringify({
-          ok: !!d.tag_name,
-          currentVersion: APP_INFO.versionName,
-          tag: d.tag_name || '',
-          name: d.name || '',
-          notes: d.body || '',
+          ok: !!d.tag_name, currentVersion: APP_INFO.versionName,
+          tag: d.tag_name || '', name: d.name || '', notes: d.body || '',
           apkUrl: apk ? apk.browser_download_url : '',
-          htmlUrl: d.html_url || `https://github.com/${userCfg.repo}/releases/latest`,
-          error: d.message || ''
+          htmlUrl: d.html_url || `https://github.com/${userCfg.repo}/releases/latest`, error: d.message || ''
         }));
       })
-      .catch(e => {
-        window.onUpdateCheckResult(JSON.stringify({ ok: false, error: '通信エラー: ' + e.message }));
-      });
+      .catch(e => window.onUpdateCheckResult(JSON.stringify({ ok: false, error: '通信エラー: ' + e.message })));
   }
 }
-
 window.onUpdateCheckResult = function(jsonStr) {
-  let d = {};
-  try { d = JSON.parse(jsonStr); } catch (_) { return; }
+  let d = {}; try { d = JSON.parse(jsonStr); } catch (_) { return; }
   const st = document.getElementById('updateStatusText');
   const btnInstall = document.getElementById('installUpdateBtn');
   const btnBrowser = document.getElementById('browserDlBtn');
   const notesEl = document.getElementById('updateNotes');
-
-  if (!d.ok) {
-    st.textContent = d.error || '確認に失敗しました';
-    st.style.color = '#ef476f';
-    return;
-  }
+  if (!d.ok) { st.textContent = d.error || '確認失敗'; st.style.color = '#ef476f'; return; }
   latestRelease = d;
-  const cmp = compareSemver(d.tag, d.currentVersion || APP_INFO.versionName);
-  if (cmp > 0) {
-    st.textContent = `🆕 最新版 ${d.tag} があります！`;
-    st.style.color = '#ccff33';
+  if (compareSemver(d.tag, d.currentVersion || APP_INFO.versionName) > 0) {
+    st.textContent = `🆕 最新版 ${d.tag} があります！`; st.style.color = '#ccff33';
     document.getElementById('updateDot').style.display = 'block';
     if (d.apkUrl) btnInstall.style.display = 'block';
     btnBrowser.style.display = 'block';
     if (d.notes) { notesEl.style.display = 'block'; notesEl.textContent = d.notes; }
   } else {
-    st.textContent = `✅ 最新です (${d.tag || 'v' + APP_INFO.versionName})`;
-    st.style.color = '#72efdd';
+    st.textContent = `✅ 最新です (${d.tag || 'v' + APP_INFO.versionName})`; st.style.color = '#72efdd';
     document.getElementById('updateDot').style.display = 'none';
     btnInstall.style.display = d.apkUrl ? 'block' : 'none';
     btnInstall.textContent = '⬇️ 最新APKを再ダウンロード';
     btnBrowser.style.display = 'block';
   }
 };
-
 function startApkDownload() {
   if (!latestRelease || !latestRelease.apkUrl) return;
   document.getElementById('dlProgressWrap').style.display = 'block';
   document.getElementById('dlProgressBar').style.width = '5%';
   if (window.AndroidBridge && typeof window.AndroidBridge.downloadAndInstallApk === 'function') {
     window.AndroidBridge.downloadAndInstallApk(latestRelease.apkUrl);
-  } else {
-    window.open(latestRelease.apkUrl, '_blank');
-  }
+  } else window.open(latestRelease.apkUrl, '_blank');
 }
-
 window.onUpdateDownloadState = function(jsonStr) {
-  let d = {};
-  try { d = JSON.parse(jsonStr); } catch (_) { return; }
-  const st = document.getElementById('updateStatusText');
-  const bar = document.getElementById('dlProgressBar');
+  let d = {}; try { d = JSON.parse(jsonStr); } catch (_) { return; }
+  const st = document.getElementById('updateStatusText'), bar = document.getElementById('dlProgressBar');
   st.textContent = d.message || d.status;
   if (typeof d.progress === 'number') bar.style.width = d.progress + '%';
-  if (d.status === 'ERROR') st.style.color = '#ef476f';
-  else if (d.status === 'PERMISSION_NEEDED') st.style.color = '#ffd166';
-  else st.style.color = '#ccff33';
+  st.style.color = d.status === 'ERROR' ? '#ef476f' : (d.status === 'PERMISSION_NEEDED' ? '#ffd166' : '#ccff33');
 };
-
 function openReleaseInBrowser() {
   const url = (latestRelease && (latestRelease.apkUrl || latestRelease.htmlUrl)) || `https://github.com/${userCfg.repo}/releases/latest`;
-  if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === 'function') {
-    window.AndroidBridge.openExternalUrl(url);
-  } else {
-    window.open(url, '_blank');
-  }
+  if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === 'function') window.AndroidBridge.openExternalUrl(url);
+  else window.open(url, '_blank');
 }
-
-// 起動1.2秒後に自動でアプデ確認
 setTimeout(() => runUpdateCheck(false), 1200);
 
-// ===== モーダル＆設定＆管理者パネル =====
+// ===== モーダル＆管理者パネル =====
 function openSettingsModal() { document.getElementById('settingsModal').style.display = 'flex'; }
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 function saveSettings() {
@@ -790,205 +794,148 @@ function saveSettings() {
   userCfg.vib = document.getElementById('chkVib').checked;
   persistAllCfg();
 }
-
 let verTapCount = 0, verTapTimer = null;
 function onVersionTap() {
-  verTapCount++;
-  clearTimeout(verTapTimer);
+  verTapCount++; clearTimeout(verTapTimer);
   verTapTimer = setTimeout(() => verTapCount = 0, 1200);
-  if (verTapCount >= 5) {
-    verTapCount = 0;
-    requestAdminAccess();
-  }
+  if (verTapCount >= 5) { verTapCount = 0; requestAdminAccess(); }
 }
-
 function requestAdminAccess() {
   closeModal('settingsModal');
-  if (adminCfg.unlocked) {
-    openAdminModal();
-  } else {
+  if (adminCfg.unlocked) openAdminModal();
+  else {
     document.getElementById('adminPinInput').value = '';
     document.getElementById('adminPinErr').textContent = '';
     document.getElementById('adminAuthModal').style.display = 'flex';
   }
 }
-
 function verifyAdminPin() {
-  const v = document.getElementById('adminPinInput').value.trim();
-  if (v === userCfg.adminPin) {
-    adminCfg.unlocked = true;
-    persistAllCfg();
-    closeModal('adminAuthModal');
-    openAdminModal();
-  } else {
-    document.getElementById('adminPinErr').textContent = 'パスコードが違います';
-    vib(60);
-  }
+  if (document.getElementById('adminPinInput').value.trim() === userCfg.adminPin) {
+    adminCfg.unlocked = true; persistAllCfg();
+    closeModal('adminAuthModal'); openAdminModal();
+  } else { document.getElementById('adminPinErr').textContent = 'パスコードが違います'; vib(60); }
 }
-
 function openAdminModal() {
   document.getElementById('rngSpeedMult').value = adminCfg.speedMult;
   document.getElementById('rngHitWindow').value = adminCfg.hitWindow;
   document.getElementById('rngBotSpeed').value = adminCfg.botSpeedMult;
   document.getElementById('chkAlwaysSmash').checked = adminCfg.alwaysSmash;
   document.getElementById('chkAlwaysHr').checked = adminCfg.alwaysHr;
+  document.getElementById('chkInfStamina').checked = adminCfg.infStamina;
   document.getElementById('inpRepo').value = userCfg.repo;
   document.getElementById('inpBroker').value = userCfg.brokerUrl;
   document.getElementById('inpNewPin').value = '';
   updateAdminLabels();
   document.getElementById('adminModal').style.display = 'flex';
 }
-
 function updateAdminLabels() {
   document.getElementById('valSpeedMult').textContent = Number(adminCfg.speedMult).toFixed(1) + 'x';
   document.getElementById('valHitWindow').textContent = Number(adminCfg.hitWindow).toFixed(1) + 'x';
   document.getElementById('valBotSpeed').textContent = Number(adminCfg.botSpeedMult).toFixed(1) + 'x';
 }
-
 function syncAdminInputs() {
   adminCfg.speedMult = parseFloat(document.getElementById('rngSpeedMult').value);
   adminCfg.hitWindow = parseFloat(document.getElementById('rngHitWindow').value);
   adminCfg.botSpeedMult = parseFloat(document.getElementById('rngBotSpeed').value);
   adminCfg.alwaysSmash = document.getElementById('chkAlwaysSmash').checked;
   adminCfg.alwaysHr = document.getElementById('chkAlwaysHr').checked;
-  updateAdminLabels();
-  persistAllCfg();
+  adminCfg.infStamina = document.getElementById('chkInfStamina').checked;
+  updateAdminLabels(); persistAllCfg();
 }
-
 function resetAdminParams() {
   adminCfg.speedMult = 1.0; adminCfg.hitWindow = 1.0; adminCfg.botSpeedMult = 1.0;
-  adminCfg.alwaysSmash = false; adminCfg.alwaysHr = false;
-  persistAllCfg();
-  openAdminModal();
+  adminCfg.alwaysSmash = false; adminCfg.alwaysHr = false; adminCfg.infStamina = false;
+  persistAllCfg(); openAdminModal();
 }
-
 function saveAdminSystemConfig() {
   const r = document.getElementById('inpRepo').value.trim();
   const b = document.getElementById('inpBroker').value.trim();
   const p = document.getElementById('inpNewPin').value.trim();
-  if (r) userCfg.repo = r;
-  if (b) userCfg.brokerUrl = b;
-  if (p) userCfg.adminPin = p;
-  persistAllCfg();
-  alert('システム設定を保存しました！');
+  if (r) userCfg.repo = r; if (b) userCfg.brokerUrl = b; if (p) userCfg.adminPin = p;
+  persistAllCfg(); alert('システム設定を保存しました！');
 }
-
 function resetSaveRecord() {
   save = { wins: 0, losses: 0, maxHr: 0 };
   localStorage.setItem('tenibase_save_v1', JSON.stringify(save));
-  updateRecordUI();
-  alert('通算戦績をリセットしました');
+  updateRecordUI(); alert('通算戦績をリセットしました');
 }
-
-function logoutAdmin() {
-  adminCfg.unlocked = false;
-  persistAllCfg();
-  closeModal('adminModal');
-}
-
+function logoutAdmin() { adminCfg.unlocked = false; persistAllCfg(); closeModal('adminModal'); }
 function adminMatchAction(act) {
   if (mode !== 'PLAYING') { alert('試合中に使用してください'); return; }
-  if (act === 'you+1') { match.scoreYou++; updateHUD(); }
-  else if (act === 'cpu+1') { match.scoreCpu++; updateHUD(); }
+  if (act === 'you+1') { addScore(true, 1); updateHUD(); }
+  else if (act === 'cpu+1') { addScore(false, 1); updateHUD(); }
+  else if (act === 'basesLoaded') { match.bases = [true, true, true]; setCommentary('満塁の大チャンス到来！一発出れば大量得点！'); updateHUD(); closeModal('adminModal'); }
+  else if (act === 'fullCount') { match.balls = 3; match.strikes = 2; setCommentary('フルカウント！運命の一球だ！'); updateHUD(); closeModal('adminModal'); }
   else if (act === 'change') { ball.active = false; nextHalfInning(); closeModal('adminModal'); }
   else if (act === 'finish') { ball.active = false; finishMatch(); closeModal('adminModal'); }
 }
 
 // ===== オンラインマルチ（MQTT over WSS） =====
-const net = {
-  client: null,
-  roomCode: '',
-  topic: '',
-  myId: 'p_' + Math.random().toString(36).slice(2, 9),
-  isHost: false,
-  connected: false,
-  joinTimer: null,
-  lastPosSent: 0
-};
-
+const net = { client: null, roomCode: '', topic: '', myId: 'p_' + Math.random().toString(36).slice(2, 9), isHost: false, connected: false, joinTimer: null, lastPosSent: 0 };
 function setOnlineUI(waiting, statusMsg='', code='') {
   document.getElementById('onlineLobbyMenu').style.display = waiting ? 'none' : 'block';
   document.getElementById('onlineWaitingBox').style.display = waiting ? 'block' : 'none';
   if (statusMsg) document.getElementById('onlineStatusText').textContent = statusMsg;
   if (code) document.getElementById('displayRoomCode').textContent = code;
 }
-
 function connectMqtt(code, isHost) {
-  if (typeof mqtt === 'undefined') {
-    alert('オンライン通信ライブラリを読み込めませんでした。ネット接続を確認してください。');
-    return;
-  }
+  if (typeof mqtt === 'undefined') { alert('オンライン通信ライブラリを読み込めませんでした。'); return; }
   disconnectOnline();
-  net.roomCode = code;
-  net.isHost = isHost;
-  net.topic = `tenibase/v1/room/${code}`;
+  net.roomCode = code; net.isHost = isHost; net.topic = `tenibase/v1/room/${code}`;
   setOnlineUI(true, 'オンラインサーバー接続中...', code);
-
   try {
-    net.client = mqtt.connect(userCfg.brokerUrl, {
-      clientId: net.myId + '_' + Date.now(),
-      clean: true,
-      connectTimeout: 8000,
-      reconnectPeriod: 3000
-    });
-  } catch (e) {
-    setOnlineUI(false);
-    alert('接続開始エラー: ' + e.message);
-    return;
-  }
+    net.client = mqtt.connect(userCfg.brokerUrl, { clientId: net.myId + '_' + Date.now(), clean: true, connectTimeout: 8000, reconnectPeriod: 3000 });
+  } catch (e) { setOnlineUI(false); alert('接続開始エラー: ' + e.message); return; }
 
   net.client.on('connect', () => {
     net.connected = true;
     net.client.subscribe(net.topic, () => {
-      if (isHost) {
-        setOnlineUI(true, '接続完了！相手の参加を待っています...', code);
-      } else {
+      if (isHost) setOnlineUI(true, '接続完了！相手の参加を待っています...', code);
+      else {
         setOnlineUI(true, '部屋へ接続中...ホストの応答待ち', code);
         netSend({ type: 'JOIN' });
         net.joinTimer = setInterval(() => netSend({ type: 'JOIN' }), 1800);
       }
     });
   });
-
-  net.client.on('error', (err) => {
-    document.getElementById('onlineStatusText').textContent = '通信エラー: ' + (err.message || '再試行中');
-  });
-
+  net.client.on('error', (err) => { document.getElementById('onlineStatusText').textContent = '通信エラー: ' + (err.message || '再試行中'); });
   net.client.on('message', (topic, payload) => {
-    let msg = null;
-    try { msg = JSON.parse(payload.toString()); } catch (_) { return; }
+    let msg = null; try { msg = JSON.parse(payload.toString()); } catch (_) { return; }
     if (!msg || msg.from === net.myId) return;
     handleNetMessage(msg);
   });
 }
-
 function netSend(obj) {
   if (!net.client || !net.connected) return;
   obj.from = net.myId;
   try { net.client.publish(net.topic, JSON.stringify(obj)); } catch (_) {}
 }
-
-function createOnlineRoom() {
-  initAudio();
-  const code = String(Math.floor(1000 + Math.random() * 9000));
-  connectMqtt(code, true);
-}
-
+function createOnlineRoom() { initAudio(); connectMqtt(String(Math.floor(1000 + Math.random() * 9000)), true); }
 function joinOnlineRoom() {
   initAudio();
   const code = document.getElementById('joinCodeInput').value.trim();
   if (code.length < 4) { alert('4桁のルームコードを入力してください'); return; }
   connectMqtt(code, false);
 }
-
 function disconnectOnline() {
   clearInterval(net.joinTimer);
-  if (net.client) {
-    try { net.client.end(true); } catch (_) {}
-    net.client = null;
-  }
-  net.connected = false;
-  setOnlineUI(false);
+  if (net.client) { try { net.client.end(true); } catch (_) {} net.client = null; }
+  net.connected = false; setOnlineUI(false);
+}
+
+function broadcastStateSync(bannerText, bannerSub, bannerColor, commentaryText, nextDelay=1.3, isChange=false) {
+  if (opts.playMode !== 'online') return;
+  netSend({
+    type: 'SYNC_RESULT',
+    matchState: {
+      inning: match.inning, isTop: match.isTop,
+      scoreYou: match.scoreYou, scoreCpu: match.scoreCpu,
+      balls: match.balls, strikes: match.strikes, outs: match.outs,
+      bases: match.bases, inningScores: match.inningScores,
+      staminaTop: match.staminaTop, staminaBot: match.staminaBot
+    },
+    bannerText, bannerSub, bannerColor, commentaryText, nextDelay, isChange
+  });
 }
 
 function handleNetMessage(msg) {
@@ -1004,39 +951,30 @@ function handleNetMessage(msg) {
   } else if (msg.type === 'POS' && mode === 'PLAYING') {
     cpu.targetX = msg.x;
   } else if (msg.type === 'SHOT' && mode === 'PLAYING') {
-    // 相手が打ったボールを自分視点（手前向き）で生成
-    ball.active = true;
-    ball.isServe = !!msg.isServe;
-    ball.owner = 'cpu';
-    ball.bounces = 0;
-    ball.x = msg.x;
-    ball.y = msg.y;
-    ball.z = msg.z;
-    ball.vx = msg.vx;
-    ball.vy = msg.vy;
-    ball.vz = msg.vz;
-    ball.curve = msg.curve || 0;
-    ball.dropForce = msg.dropForce || 0;
-    ball.smash = !!msg.smash;
-    ball.homerun = !!msg.homerun;
-    ball.speedKmh = msg.speedKmh || 120;
+    ball.active = true; ball.isServe = !!msg.isServe; ball.owner = 'cpu'; ball.bounces = 0;
+    ball.x = msg.x; ball.y = msg.y; ball.z = msg.z;
+    ball.vx = msg.vx; ball.vy = msg.vy; ball.vz = msg.vz;
+    ball.curve = msg.curve || 0; ball.dropForce = msg.dropForce || 0;
+    ball.smash = !!msg.smash; ball.homerun = !!msg.homerun; ball.bunt = !!msg.bunt;
+    ball.isBallZone = !!msg.isBallZone; ball.speedKmh = msg.speedKmh || 120;
     ball.trail = [];
     match.rally = msg.rally || 0;
     if (match.rally > stats.maxRally) stats.maxRally = match.rally;
     cpu.swing = 1.0;
     state = 'BALL_PLAY';
-    if (msg.pitchLabel) showBanner(msg.pitchLabel, '相手の投球！', '#72efdd', 0.75);
-    SFX.hit();
-    updateHUD();
-  } else if (msg.type === 'RESULT' && mode === 'PLAYING') {
-    ball.active = false;
-    if (msg.event === 'OUT') {
-      applyOut(msg.reason, false);
-    } else if (msg.event === 'HIT') {
-      applyHit(msg.steps, msg.label, false);
-    } else if (msg.event === 'STRIKE') {
-      applyStrike(false);
+    if (msg.pitchLabel) {
+      showBanner(msg.pitchLabel, msg.courseLabel || '相手の投球！', '#72efdd', 0.72);
+      setCommentary(`相手が${msg.pitchLabel}を投じた！`);
     }
+    SFX.hit(); updateHUD();
+  } else if (msg.type === 'SYNC_RESULT' && mode === 'PLAYING') {
+    ball.active = false;
+    Object.assign(match, msg.matchState);
+    if (msg.bannerText) showBanner(msg.bannerText, msg.bannerSub || '', msg.bannerColor || '#ccff33', msg.nextDelay || 1.3);
+    if (msg.commentaryText) setCommentary(msg.commentaryText);
+    updateHUD();
+    if (msg.isChange) { state = 'INNING_CHANGE'; stateTimer = msg.nextDelay || 1.5; }
+    else { state = 'BANNER'; stateTimer = msg.nextDelay || 1.3; }
   } else if (msg.type === 'LEAVE' && mode === 'PLAYING') {
     showBanner('DISCONNECTED', '相手が退出しました', '#ef476f', 2.0);
     setTimeout(() => returnToTitle(), 1800);
@@ -1047,7 +985,6 @@ function handleNetMessage(msg) {
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1;
-
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
@@ -1061,56 +998,60 @@ function project(x, y, z) {
   const camZ = -0.62;
   const depth = Math.max(0.15, z - camZ);
   const scale = 0.78 / depth;
-  const horizonY = H * 0.31;
-  const courtScaleX = W * 0.44;
-  const courtScaleY = H * 0.48;
+  const horizonY = H * 0.30;
   return {
-    x: W * 0.5 + x * courtScaleX * scale,
-    y: horizonY + (0.62 - y * 1.15) * courtScaleY * scale,
+    x: W * 0.5 + x * (W * 0.44) * scale,
+    y: horizonY + (0.62 - y * 1.15) * (H * 0.48) * scale,
     s: scale
   };
 }
 
 // ===== ゲーム状態 =====
-let mode = 'TITLE'; // TITLE, PLAYING, RESULT
-let state = 'WAIT'; // WAIT, SERVE_SELECT, BALL_PLAY, BANNER, INNING_CHANGE
+let mode = 'TITLE';
+let state = 'WAIT';
 let stateTimer = 0;
 
-let match = {};
-let stats = {};
-let ball = {};
+let match = {}, stats = {}, ball = {};
 let player = { x: 0, swing: 0, targetX: 0 };
 let cpu = { x: 0, swing: 0, targetX: 0 };
+let fielders = [];
 let particles = [];
 let banner = { text: '', sub: '', color: '#ccff33', life: 0 };
-let shake = 0;
-let hitStop = 0;
+let shake = 0, hitStop = 0;
+let battingTactic = 'normal'; // 'normal' | 'power' | 'bunt'
+let stealArmed = false;
 
 function isBottomBatting() {
   if (opts.playMode === 'online') return net.isHost ? match.isTop : !match.isTop;
-  return match.isTop; // bot / local2p では表が下側(P1)攻撃
+  return match.isTop;
+}
+
+function resetFielders() {
+  fielders = [
+    { x: -0.64, z: 0.78, baseX: -0.64, baseZ: 0.78, catchAnim: 0 },
+    { x:  0.64, z: 0.78, baseX:  0.64, baseZ: 0.78, catchAnim: 0 }
+  ];
 }
 
 function resetMatch(playMode) {
   opts.playMode = playMode;
   match = {
-    inning: 1,
-    isTop: true,
-    scoreYou: 0, // 先攻（Bot時YOU / 対面P1 / オンラインHost）
-    scoreCpu: 0, // 後攻（Bot時CPU / 対面P2 / オンラインGuest）
-    strikes: 0,
-    outs: 0,
+    inning: 1, isTop: true,
+    scoreYou: 0, scoreCpu: 0,
+    balls: 0, strikes: 0, outs: 0,
     bases: [false, false, false],
-    rally: 0,
-    maxInnings: opts.innings
+    rally: 0, maxInnings: opts.innings,
+    staminaTop: 100, staminaBot: 100,
+    inningScores: { you: [0], cpu: [0] }
   };
   stats = { hits: 0, hr: 0, maxRally: 0, maxSpeed: 0 };
   particles = [];
+  battingTactic = 'normal'; stealArmed = false;
   player = { x: 0, swing: 0, targetX: 0 };
   cpu = { x: 0, swing: 0, targetX: 0 };
+  resetFielders();
   resetBall();
 
-  // ラベル更新
   if (playMode === 'bot') {
     document.getElementById('labelP1').textContent = 'YOU';
     document.getElementById('labelP2').textContent = `BOT(${BOT_PROFILES[opts.diff].name})`;
@@ -1121,6 +1062,7 @@ function resetMatch(playMode) {
     document.getElementById('labelP1').textContent = net.isHost ? 'YOU(先)' : '相手(先)';
     document.getElementById('labelP2').textContent = net.isHost ? '相手(後)' : 'YOU(後)';
   }
+  document.getElementById('lineScoreDropdown').style.display = 'none';
   updateHUD();
 }
 
@@ -1129,8 +1071,14 @@ function resetBall() {
     active: false, x: 0, y: 0.25, z: 0.96,
     vx: 0, vy: 0, vz: 0, curve: 0, dropForce: 0,
     owner: 'cpu', bounces: 0, isServe: true,
-    smash: false, homerun: false, speedKmh: 0, trail: []
+    isBallZone: false, pitchType: 'fast',
+    smash: false, homerun: false, bunt: false,
+    speedKmh: 0, trail: []
   };
+}
+
+function setCommentary(text) {
+  document.getElementById('commentaryBar').textContent = '🎙️ ' + text;
 }
 
 function showBanner(text, sub='', color='#ccff33', duration=1.25) {
@@ -1140,10 +1088,79 @@ function showBanner(text, sub='', color='#ccff33', duration=1.25) {
 function addParticles(wx, wy, wz, color, count=14) {
   const p = project(wx, wy, wz);
   for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const sp = 2 + Math.random() * 6;
+    const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 6;
     particles.push({ x: p.x, y: p.y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - 2, r: 2 + Math.random()*3.2, color, life: 0.45 + Math.random()*0.25 });
   }
+}
+
+function buildLineScoreHtml() {
+  const cols = Math.max(match.maxInnings, match.inning);
+  let th = '<th>TEAM</th>';
+  for (let i = 1; i <= cols; i++) th += `<th>${i}</th>`;
+  th += '<th style="color:#ffd166;">R</th>';
+  let row1 = `<td style="color:#ccff33;font-weight:900;">${document.getElementById('labelP1').textContent}</td>`;
+  let row2 = `<td style="color:#ff6b6b;font-weight:900;">${document.getElementById('labelP2').textContent}</td>`;
+  for (let i = 0; i < cols; i++) {
+    const v1 = match.inningScores.you[i];
+    const v2 = match.inningScores.cpu[i];
+    row1 += `<td>${v1 !== undefined ? v1 : '-'}</td>`;
+    row2 += `<td>${v2 !== undefined ? v2 : '-'}</td>`;
+  }
+  row1 += `<td class="sum">${match.scoreYou}</td>`;
+  row2 += `<td class="sum">${match.scoreCpu}</td>`;
+  return `<table class="line-tbl"><thead><tr>${th}</tr></thead><tbody><tr>${row1}</tr><tr>${row2}</tr></tbody></table>`;
+}
+
+function toggleLineScore(e) {
+  e.stopPropagation();
+  const el = document.getElementById('lineScoreDropdown');
+  el.innerHTML = buildLineScoreHtml();
+  el.style.display = el.style.display === 'block' ? 'none' : 'block';
+}
+
+function canSteal() {
+  return (match.bases[0] && !match.bases[1]) || (match.bases[1] && !match.bases[2]);
+}
+
+function updateTacticUI() {
+  const showBar = mode === 'PLAYING' && isBottomBatting();
+  document.getElementById('tacticBar').style.display = showBar ? 'flex' : 'none';
+  document.getElementById('btnPower').className = 'tactic-btn' + (battingTactic === 'power' ? ' active-power' : '');
+  document.getElementById('btnBunt').className = 'tactic-btn' + (battingTactic === 'bunt' ? ' active-bunt' : '');
+  const stealOk = canSteal();
+  if (!stealOk) stealArmed = false;
+  document.getElementById('btnSteal').className = 'tactic-btn' + (!stealOk ? ' disabled' : (stealArmed ? ' active-steal' : ''));
+}
+
+function toggleTactic(t, e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  initAudio();
+  battingTactic = (battingTactic === t) ? 'normal' : t;
+  vib(15);
+  updateTacticUI();
+  if (battingTactic === 'power') setCommentary('強振モード！当たれば特大アーチだが判定はシビア！');
+  else if (battingTactic === 'bunt') setCommentary('バント構え！ネット際に転がして相手を揺さぶれ！');
+  else setCommentary('通常打法に戻した！');
+}
+
+function toggleSteal(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  initAudio();
+  if (!canSteal()) return;
+  stealArmed = !stealArmed;
+  vib(18);
+  updateTacticUI();
+  updateHUD();
+  if (stealArmed) setCommentary('おっとランナーがリードを大きく取った！盗塁狙いだ！');
+}
+
+function selectCourse(side, course, btn, e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (side === 'bottom') selectedCourseBottom = course;
+  else selectedCourseTop = course;
+  Array.from(btn.parentElement.children).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  vib(10);
 }
 
 function updateHUD() {
@@ -1152,23 +1169,41 @@ function updateHUD() {
   const half = match.isTop ? '表' : '裏';
   const ext = match.inning > match.maxInnings ? '延長' : `${match.inning}回`;
   const sideTxt = isBottomBatting() ? '攻撃' : '守備';
-  document.getElementById('inningText').textContent = opts.playMode === 'local2p' ? `${ext}${half} (${match.isTop ? 'P1攻' : 'P2攻'})` : `${ext}${half} (${sideTxt})`;
-  document.getElementById('s1').className = 'lamp' + (match.strikes >= 1 ? ' s-on' : '');
-  document.getElementById('s2').className = 'lamp' + (match.strikes >= 2 ? ' s-on' : '');
-  document.getElementById('o1').className = 'lamp' + (match.outs >= 1 ? ' o-on' : '');
-  document.getElementById('o2').className = 'lamp' + (match.outs >= 2 ? ' o-on' : '');
-  document.getElementById('base1').className = 'base b1' + (match.bases[0] ? ' on' : '');
-  document.getElementById('base2').className = 'base b2' + (match.bases[1] ? ' on' : '');
+  document.getElementById('inningText').textContent = opts.playMode === 'local2p' ? `${ext}${half}(${match.isTop ? 'P1攻' : 'P2攻'})` : `${ext}${half}(${sideTxt})`;
+
+  ['b1','b2','b3'].forEach((id,i) => document.getElementById(id).className = 'lamp' + (match.balls > i ? ' b-on' : ''));
+  ['s1','s2'].forEach((id,i) => document.getElementById(id).className = 'lamp' + (match.strikes > i ? ' s-on' : ''));
+  ['o1','o2'].forEach((id,i) => document.getElementById(id).className = 'lamp' + (match.outs > i ? ' o-on' : ''));
+
+  document.getElementById('base1').className = 'base b1' + (match.bases[0] ? (stealArmed && !match.bases[1] ? ' stealing' : ' on') : '');
+  document.getElementById('base2').className = 'base b2' + (match.bases[1] ? (stealArmed && !match.bases[2] ? ' stealing' : ' on') : '');
   document.getElementById('base3').className = 'base b3' + (match.bases[2] ? ' on' : '');
+
+  const curPitcherStamina = match.isTop ? match.staminaTop : match.staminaBot;
+  const stBar = document.getElementById('staminaMiniBar');
+  stBar.style.width = curPitcherStamina + '%';
+  stBar.style.background = curPitcherStamina < 35 ? '#ef476f' : (curPitcherStamina < 65 ? '#ffd166' : '#72efdd');
+  document.getElementById('p1StaminaTxt').textContent = `スタミナ ${Math.round(match.staminaBot)}%`;
+  document.getElementById('p2StaminaTxt').textContent = `スタミナ ${Math.round(match.staminaTop)}%`;
+
   document.getElementById('rallyPill').textContent = `RALLY ${match.rally}`;
   document.getElementById('speedPill').textContent = `${Math.round(ball.speedKmh || 0)} km/h`;
+  if (document.getElementById('lineScoreDropdown').style.display === 'block') {
+    document.getElementById('lineScoreDropdown').innerHTML = buildLineScoreHtml();
+  }
+  updateTacticUI();
+}
+
+function updateSituationCommentary() {
+  const loaded = match.bases[0] && match.bases[1] && match.bases[2];
+  if (loaded) setCommentary('満塁の大チャンス！一振りで試合が動くぞ！');
+  else if (match.balls === 3 && match.strikes === 2) setCommentary('フルカウント！3ボール2ストライク、運命の一球！');
+  else if (match.bases[2]) setCommentary('ランナー3塁！犠牲フライやバントでも1点が入る場面！');
+  else if (match.outs === 2) setCommentary('ツーアウト！ここを踏ん張れるか！？');
 }
 
 // ===== 試合開始・終了 =====
-function startLocalMatch() {
-  initAudio();
-  beginMatch(opts.playMode);
-}
+function startLocalMatch() { initAudio(); beginMatch(opts.playMode); }
 
 function beginMatch(playMode) {
   resetMatch(playMode);
@@ -1179,49 +1214,43 @@ function beginMatch(playMode) {
   document.getElementById('hudAdminBtn').style.display = adminCfg.unlocked ? 'inline-block' : 'none';
   document.getElementById('p2HintToast').style.display = playMode === 'local2p' ? 'block' : 'none';
   showBanner('PLAY BALL!', playMode === 'online' ? (net.isHost ? 'あなたが先攻です' : 'あなたが後攻(守備)です') : '1回表 プレイボール！', '#ccff33', 1.2);
-  prepareNextPlay(0.95);
+  setCommentary('プレイボール！テニス×野球の熱戦スタート！');
+  prepareNextPlay(1.0);
 }
 
 function rematch() {
   initAudio();
-  if (opts.playMode === 'online') {
-    netSend({ type: 'REMATCH' });
-    beginMatch('online');
-  } else {
-    beginMatch(opts.playMode);
-  }
+  if (opts.playMode === 'online') { netSend({ type: 'REMATCH' }); beginMatch('online'); }
+  else beginMatch(opts.playMode);
 }
 
 function returnToTitle() {
-  if (opts.playMode === 'online' && mode === 'PLAYING') {
-    netSend({ type: 'LEAVE' });
-  }
+  if (opts.playMode === 'online' && mode === 'PLAYING') netSend({ type: 'LEAVE' });
   disconnectOnline();
   mode = 'TITLE';
-  document.getElementById('hud').style.display = 'none';
-  document.getElementById('pitchPanelBottom').style.display = 'none';
-  document.getElementById('pitchPanelTop').style.display = 'none';
-  document.getElementById('hintToast').style.display = 'none';
-  document.getElementById('p2HintToast').style.display = 'none';
-  document.getElementById('resultScreen').style.display = 'none';
+  ['hud','pitchPanelBottom','pitchPanelTop','tacticBar','hintToast','p2HintToast','resultScreen'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
   document.getElementById('titleScreen').style.display = 'flex';
   updateRecordUI();
 }
 
 function prepareNextPlay(delay=1.0) {
   resetBall();
+  resetFielders();
   match.rally = 0;
   player.targetX = 0; cpu.targetX = 0;
-  updateHUD();
   document.getElementById('pitchPanelBottom').style.display = 'none';
   document.getElementById('pitchPanelTop').style.display = 'none';
+  updateHUD();
+  updateSituationCommentary();
 
   const botBat = isBottomBatting();
   if (opts.playMode === 'bot') {
     if (botBat) {
       state = 'WAIT'; stateTimer = delay;
       document.getElementById('hintToast').style.display = 'block';
-      document.getElementById('hintToast').textContent = '光るリングに合わせてタップ or スワイプ！';
+      document.getElementById('hintToast').textContent = '点線枠を見極めてタップ or スワイプ！';
     } else {
       state = 'SERVE_SELECT';
       document.getElementById('pitchPanelBottom').style.display = 'flex';
@@ -1231,22 +1260,18 @@ function prepareNextPlay(delay=1.0) {
     state = 'SERVE_SELECT';
     document.getElementById('hintToast').style.display = 'block';
     if (match.isTop) {
-      // 表：P1攻撃、P2が上パネルで投球
       document.getElementById('pitchPanelTop').style.display = 'flex';
-      document.getElementById('hintToast').textContent = 'P2のサーブを待って打撃！';
+      document.getElementById('hintToast').textContent = 'P2の投球を待って打撃！';
     } else {
-      // 裏：P2攻撃、P1が下パネルで投球
       document.getElementById('pitchPanelBottom').style.display = 'flex';
-      document.getElementById('hintToast').textContent = 'P1：球種を選んで投球！';
+      document.getElementById('hintToast').textContent = 'P1：コース＆球種を選んで投球！';
     }
   } else if (opts.playMode === 'online') {
     if (botBat) {
-      // 自分が攻撃側＝相手のサーブ待ち
       state = 'WAIT_NET';
       document.getElementById('hintToast').style.display = 'block';
-      document.getElementById('hintToast').textContent = '相手のサーブを待っています...';
+      document.getElementById('hintToast').textContent = '相手の投球を待っています...';
     } else {
-      // 自分が守備側＝球種を選んでサーブ
       state = 'SERVE_SELECT';
       document.getElementById('pitchPanelBottom').style.display = 'flex';
       document.getElementById('hintToast').style.display = 'none';
@@ -1254,94 +1279,137 @@ function prepareNextPlay(delay=1.0) {
   }
 }
 
-// ===== 投球（サーブ）処理 =====
+// ===== 投球（サーブ）＆コース・スタミナ =====
+const PITCH_COST = { fast: 14, fork: 10, curve: 8, drop: 5 };
+const COURSE_X = { in: -0.36, mid: 0.0, out: 0.36 };
+const COURSE_LABELS = { in: '内角', mid: '真ん中', out: '外角', ball: '外し球' };
+
+function drainStamina(isTopPitcher, type) {
+  if (adminCfg.infStamina) return 1.0;
+  const cost = PITCH_COST[type] || 8;
+  if (isTopPitcher) {
+    match.staminaTop = Math.max(15, match.staminaTop - cost);
+    return match.staminaTop < 35 ? 0.86 : 1.0;
+  } else {
+    match.staminaBot = Math.max(15, match.staminaBot - cost);
+    return match.staminaBot < 35 ? 0.86 : 1.0;
+  }
+}
+
 function cpuServe() {
   const prof = BOT_PROFILES[opts.diff];
   const types = ['fast', 'curve', 'fork', 'drop'];
   let r = Math.random(), type = 'fast';
   for (let i = 0; i < types.length; i++) { r -= prof.weights[i]; if (r <= 0) { type = types[i]; break; } }
-  launchServeFromTop(type, prof.speed * adminCfg.speedMult, `BOT(${prof.name}) 投球！`);
+
+  // 3ボール時はボール球を控えめにする
+  const ballRate = match.balls >= 3 ? prof.ballPitchRate * 0.35 : prof.ballPitchRate;
+  const course = Math.random() < ballRate ? 'ball' : ['in', 'mid', 'out'][Math.floor(Math.random() * 3)];
+  launchServeFromTop(type, course, prof.speed * adminCfg.speedMult, `BOT(${prof.name}) 投球！`);
 }
 
-function triggerServe(who, type) {
+function triggerServe(who, type, e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
   if (state !== 'SERVE_SELECT') return;
   initAudio();
   document.getElementById('pitchPanelBottom').style.display = 'none';
   document.getElementById('pitchPanelTop').style.display = 'none';
-  if (who === 'p2') {
-    launchServeFromTop(type, 1.0 * adminCfg.speedMult, 'P2 投球！');
-  } else {
-    launchServeFromBottom(type, 1.0 * adminCfg.speedMult);
-  }
+  if (who === 'p2') launchServeFromTop(type, selectedCourseTop, 1.0 * adminCfg.speedMult, 'P2 投球！');
+  else launchServeFromBottom(type, selectedCourseBottom, 1.0 * adminCfg.speedMult);
 }
 
-function launchServeFromTop(type, spMult, subTxt) {
+function launchServeFromTop(type, course, baseMult, subTxt) {
+  const stamMult = drainStamina(true, type);
+  const spMult = baseMult * stamMult;
   const labels = { fast:'ストレート', curve:'カーブ', fork:'フォーク', drop:'ドロップ' };
-  showBanner(labels[type], subTxt, '#72efdd', 0.72);
-  ball.active = true; ball.isServe = true; ball.owner = 'cpu';
-  ball.bounces = 0; ball.smash = (type === 'fast' && spMult > 1.2); ball.homerun = false;
-  ball.x = (Math.random() - 0.5) * 0.45; ball.y = 0.26; ball.z = 0.96; ball.trail = [];
+  showBanner(labels[type], `${subTxt} ${COURSE_LABELS[course]}`, '#72efdd', 0.72);
+  if (match.staminaTop < 35) setCommentary('相手投手のスタミナが低下！球威が落ちてきたぞ！');
+  else setCommentary(`第${match.balls + match.strikes + 1}球、${labels[type]}を投げた！`);
 
-  const targetX = (Math.random() - 0.5) * 1.0;
-  let vz = -1.05 * spMult; ball.curve = 0; ball.dropForce = 0;
-  if (type === 'fast') { vz = -1.26 * spMult; ball.vy = 0.18; }
-  else if (type === 'curve') { vz = -0.98 * spMult; ball.vy = 0.24; ball.curve = (targetX > 0 ? -1.45 : 1.45); }
-  else if (type === 'fork') { vz = -1.08 * spMult; ball.vy = 0.28; ball.dropForce = 1.7; }
+  ball.active = true; ball.isServe = true; ball.owner = 'cpu'; ball.pitchType = type;
+  ball.bounces = 0; ball.smash = (type === 'fast' && spMult > 1.2); ball.homerun = false; ball.bunt = false;
+  ball.x = (Math.random() - 0.5) * 0.28; ball.y = 0.26; ball.z = 0.96; ball.trail = [];
+
+  const isBall = (course === 'ball');
+  ball.isBallZone = isBall;
+  const targetX = isBall ? (Math.random() < 0.5 ? -0.78 : 0.78) : (COURSE_X[course] + (Math.random() - 0.5) * 0.12);
+
+  let vz = -1.04 * spMult; ball.curve = 0; ball.dropForce = 0;
+  if (type === 'fast') { vz = -1.26 * spMult; ball.vy = 0.19; }
+  else if (type === 'curve') { vz = -0.97 * spMult; ball.vy = 0.25; ball.curve = (targetX > 0 ? -1.4 : 1.4); }
+  else if (type === 'fork') { vz = -1.07 * spMult; ball.vy = 0.28; ball.dropForce = 1.65; }
   else { vz = -0.78 * spMult; ball.vy = 0.35; }
 
-  const flightTime = 0.96 / Math.abs(vz);
+  const flightTime = 0.92 / Math.abs(vz);
   ball.vx = (targetX - ball.x) / flightTime - ball.curve * flightTime * 0.45;
   ball.vz = vz;
-  ball.speedKmh = Math.abs(vz) * 118 + Math.random() * 10;
+  ball.speedKmh = Math.abs(vz) * 118 + Math.random() * 8;
   cpu.swing = 1.0;
   SFX.swing();
   state = 'BALL_PLAY';
   updateHUD();
 }
 
-function launchServeFromBottom(type, spMult) {
+function launchServeFromBottom(type, course, baseMult) {
+  const stamMult = drainStamina(false, type);
+  const spMult = baseMult * stamMult;
   const labels = { fast:'ストレート', curve:'カーブ', fork:'フォーク', drop:'ドロップ' };
   document.getElementById('hintToast').style.display = 'block';
   document.getElementById('hintToast').textContent = '返球されたら打ち返せ！';
+  setCommentary(`${COURSE_LABELS[course]}へ${labels[type]}を投じた！`);
 
-  ball.active = true; ball.isServe = true; ball.owner = 'player';
-  ball.bounces = 0; ball.smash = (type === 'fast' || adminCfg.alwaysSmash); ball.homerun = false;
+  ball.active = true; ball.isServe = true; ball.owner = 'player'; ball.pitchType = type;
+  ball.bounces = 0; ball.smash = (type === 'fast' || adminCfg.alwaysSmash); ball.homerun = false; ball.bunt = false;
   ball.x = player.x; ball.y = 0.28; ball.z = 0.05; ball.trail = [];
 
-  const targetX = (Math.random() - 0.5) * 1.05;
-  let vz = 1.15 * spMult; ball.curve = 0; ball.dropForce = 0;
-  if (type === 'fast') { vz = 1.38 * spMult; ball.vy = 0.25; }
-  else if (type === 'curve') { vz = 1.08 * spMult; ball.vy = 0.30; ball.curve = (Math.random() < 0.5 ? -1.5 : 1.5); }
-  else if (type === 'fork') { vz = 1.14 * spMult; ball.vy = 0.34; ball.dropForce = 1.55; }
-  else { vz = 0.85 * spMult; ball.vy = 0.38; }
+  const isBall = (course === 'ball');
+  ball.isBallZone = isBall;
+  const targetX = isBall ? (Math.random() < 0.5 ? -0.78 : 0.78) : (COURSE_X[course] + (Math.random() - 0.5) * 0.12);
+
+  let vz = 1.14 * spMult; ball.curve = 0; ball.dropForce = 0;
+  if (type === 'fast') { vz = 1.36 * spMult; ball.vy = 0.25; }
+  else if (type === 'curve') { vz = 1.06 * spMult; ball.vy = 0.30; ball.curve = (Math.random() < 0.5 ? -1.4 : 1.4); }
+  else if (type === 'fork') { vz = 1.12 * spMult; ball.vy = 0.34; ball.dropForce = 1.5; }
+  else { vz = 0.84 * spMult; ball.vy = 0.38; }
 
   const flightTime = 0.9 / vz;
   ball.vx = (targetX - ball.x) / flightTime - ball.curve * flightTime * 0.4;
   ball.vz = vz;
-  ball.speedKmh = vz * 115 + Math.random() * 12;
+  ball.speedKmh = vz * 115 + Math.random() * 10;
   player.swing = 1.0;
   SFX.hit();
   state = 'BALL_PLAY';
   updateHUD();
 
-  if (opts.playMode === 'online') {
-    sendBallOverNet(labels[type]);
-  }
+  if (opts.playMode === 'online') sendBallOverNet(labels[type], COURSE_LABELS[course]);
 }
 
-function sendBallOverNet(pitchLabel='') {
+function sendBallOverNet(pitchLabel='', courseLabel='') {
   netSend({
     type: 'SHOT',
     x: -ball.x, y: ball.y, z: 1.0 - ball.z,
     vx: -ball.vx, vy: ball.vy, vz: -ball.vz,
     curve: -ball.curve, dropForce: ball.dropForce,
-    smash: ball.smash, homerun: ball.homerun,
-    isServe: ball.isServe, speedKmh: ball.speedKmh,
-    rally: match.rally, pitchLabel
+    smash: ball.smash, homerun: ball.homerun, bunt: ball.bunt,
+    isServe: ball.isServe, isBallZone: ball.isBallZone,
+    speedKmh: ball.speedKmh, rally: match.rally,
+    pitchLabel, courseLabel
   });
 }
 
-// ===== 得点・アウト・イニング管理 =====
+// ===== 野球ルール計算（得点・四球・盗塁・犠飛・併殺・ファウル） =====
+function addScore(isTopTeam, runs) {
+  if (runs <= 0) return;
+  const idx = match.inning - 1;
+  if (isTopTeam) {
+    match.scoreYou += runs;
+    match.inningScores.you[idx] = (match.inningScores.you[idx] || 0) + runs;
+  } else {
+    match.scoreCpu += runs;
+    match.inningScores.cpu[idx] = (match.inningScores.cpu[idx] || 0) + runs;
+  }
+}
+
 function advanceBases(steps, isTopTeam) {
   let runs = 0;
   if (steps === 4) {
@@ -1357,71 +1425,205 @@ function advanceBases(steps, isTopTeam) {
     }
     match.bases[steps - 1] = true;
   }
-  if (runs > 0) {
-    if (isTopTeam) match.scoreYou += runs;
-    else match.scoreCpu += runs;
-    SFX.score();
-  }
+  if (runs > 0) { addScore(isTopTeam, runs); SFX.score(); }
   return runs;
 }
 
-function applyStrike(broadcast=true) {
-  if (broadcast && opts.playMode === 'online') netSend({ type: 'RESULT', event: 'STRIKE' });
+// 四球（押し出しのみ進塁）
+function applyWalk() {
+  let runs = 0;
+  if (match.bases[0] && match.bases[1] && match.bases[2]) {
+    runs = 1;
+    addScore(match.isTop, 1);
+  } else if (match.bases[0] && match.bases[1]) {
+    match.bases[2] = true;
+  } else if (match.bases[0]) {
+    match.bases[1] = true;
+  }
+  match.bases[0] = true;
+  match.balls = 0; match.strikes = 0; stealArmed = false;
+  SFX.score();
+  const sub = runs > 0 ? '押し出し +1得点！' : 'ナイス選球眼！1塁へ出塁';
+  const comm = runs > 0 ? 'フォアボール！痛恨の押し出しで1点追加！' : '見極めた！フォアボールでランナー出塁！';
+  showBanner('FOUR BALL!', sub, '#70e000', 1.4);
+  setCommentary(comm);
+  updateHUD();
+
+  const isSayonara = (!match.isTop && match.inning >= match.maxInnings && match.scoreCpu > match.scoreYou);
+  broadcastStateSync('FOUR BALL!', sub, '#70e000', comm, 1.4, isSayonara);
+  state = isSayonara ? 'INNING_CHANGE' : 'BANNER';
+  stateTimer = 1.4;
+}
+
+// 盗塁判定（投球を見逃し/空振りした瞬間に評価）
+function tryResolveSteal(pitchWasFast) {
+  if (!stealArmed || !canSteal()) return null;
+  stealArmed = false;
+  const fromBase = (match.bases[1] && !match.bases[2]) ? 1 : 0; // 2塁→3塁優先 or 1塁→2塁
+  const successProb = pitchWasFast ? 0.56 : 0.84;
+  if (Math.random() < successProb) {
+    match.bases[fromBase] = false;
+    match.bases[fromBase + 1] = true;
+    SFX.steal();
+    return { ok: true, msg: `${fromBase + 2}塁へ盗塁成功！！` };
+  } else {
+    match.bases[fromBase] = false;
+    match.outs++;
+    SFX.out();
+    return { ok: false, msg: `${fromBase + 2}塁盗塁失敗…タッチアウト！` };
+  }
+}
+
+function applyBall() {
+  const stealRes = tryResolveSteal(ball.pitchType === 'fast');
+  if (stealRes && !stealRes.ok && match.outs >= 3) {
+    const comm = stealRes.msg + ' 3アウトチェンジ！';
+    showBanner('CAUGHT STEALING!', '3アウトチェンジ！', '#ef476f', 1.5);
+    setCommentary(comm); updateHUD();
+    broadcastStateSync('CAUGHT STEALING!', '3アウトチェンジ！', '#ef476f', comm, 1.5, true);
+    state = 'INNING_CHANGE'; stateTimer = 1.5; return;
+  }
+
+  match.balls++;
+  if (match.balls >= 4) { applyWalk(); return; }
+  SFX.ball();
+  const sub = stealRes ? stealRes.msg : `${match.balls}ボール ${match.strikes}ストライク`;
+  const comm = stealRes ? `ボール！さらに${stealRes.msg}` : `よく見送った！ボール判定（B:${match.balls} S:${match.strikes}）`;
+  showBanner(`BALL ${match.balls}!`, sub, '#70e000', 1.05);
+  setCommentary(comm);
+  updateHUD();
+  broadcastStateSync(`BALL ${match.balls}!`, sub, '#70e000', comm, 1.05, false);
+  state = 'BANNER'; stateTimer = 1.05;
+}
+
+function applyFoul() {
+  if (match.strikes < 2) match.strikes++;
+  SFX.foul();
+  const sub = match.strikes === 2 ? '2ストライク！粘っている！' : `${match.balls}B - ${match.strikes}S`;
+  const comm = 'サイドラインを割ってファウル！ギリギリで粘る！';
+  showBanner('FOUL!', sub, '#ffd166', 1.0);
+  setCommentary(comm);
+  updateHUD();
+  broadcastStateSync('FOUL!', sub, '#ffd166', comm, 1.0, false);
+  state = 'BANNER'; stateTimer = 1.0;
+}
+
+function applyStrike() {
+  const stealRes = tryResolveSteal(ball.pitchType === 'fast');
   match.strikes++;
   if (match.strikes >= 3) {
-    applyOut('三振アウト！', false);
-  } else {
-    SFX.out();
-    showBanner(`STRIKE ${match.strikes}!`, 'タイミングを合わせろ！', '#ffd166', 1.0);
-    updateHUD();
-    state = 'BANNER'; stateTimer = 1.0;
-  }
-}
-
-function applyOut(reason, broadcast=true) {
-  if (broadcast && opts.playMode === 'online') netSend({ type: 'RESULT', event: 'OUT', reason });
-  match.outs++;
-  match.strikes = 0;
-  SFX.out();
-  showBanner('OUT!', reason, '#ef476f', 1.3);
-  updateHUD();
-  if (match.outs >= 3) { state = 'INNING_CHANGE'; stateTimer = 1.5; }
-  else { state = 'BANNER'; stateTimer = 1.3; }
-}
-
-function applyHit(steps, label, broadcast=true) {
-  if (broadcast && opts.playMode === 'online') netSend({ type: 'RESULT', event: 'HIT', steps, label });
-  match.strikes = 0;
-  const botBat = isBottomBatting();
-  if (botBat) {
-    stats.hits++;
-    if (steps === 4) stats.hr++;
-  }
-  const runs = advanceBases(steps, match.isTop);
-  const sub = runs > 0 ? `+${runs} 得点！` : (botBat ? 'ナイスヒット！' : 'ヒットを許した！');
-  if (steps === 4) SFX.hr(); else SFX.score();
-  showBanner(label, sub, steps === 4 ? '#ffd166' : (botBat ? '#ccff33' : '#ff6b6b'), 1.5);
-  updateHUD();
-
-  // サヨナラ判定
-  if (!match.isTop && match.inning >= match.maxInnings && match.scoreCpu > match.scoreYou) {
-    state = 'INNING_CHANGE'; stateTimer = 1.55;
+    applyOut('三振アウト！', stealRes ? `${stealRes.msg} ＆ 三振！` : '鋭い一球で三振に仕留めた！');
     return;
   }
-  state = 'BANNER'; stateTimer = 1.5;
+  if (stealRes && !stealRes.ok && match.outs >= 3) {
+    showBanner('OUT!', '盗塁死で3アウト！', '#ef476f', 1.5);
+    setCommentary(stealRes.msg + ' チェンジ！'); updateHUD();
+    broadcastStateSync('OUT!', '盗塁死で3アウト！', '#ef476f', stealRes.msg, 1.5, true);
+    state = 'INNING_CHANGE'; stateTimer = 1.5; return;
+  }
+  SFX.out();
+  const sub = stealRes ? stealRes.msg : `${match.balls}ボール ${match.strikes}ストライク`;
+  const comm = stealRes ? `ストライク！同時に${stealRes.msg}` : `ストライク${match.strikes}！追い込んだか！？`;
+  showBanner(`STRIKE ${match.strikes}!`, sub, '#ffd166', 1.05);
+  setCommentary(comm);
+  updateHUD();
+  broadcastStateSync(`STRIKE ${match.strikes}!`, sub, '#ffd166', comm, 1.05, false);
+  state = 'BANNER'; stateTimer = 1.05;
+}
+
+function applyOut(reason, commText='', extraOuts=1) {
+  match.outs += extraOuts;
+  match.balls = 0; match.strikes = 0; stealArmed = false;
+  SFX.out();
+  const title = extraOuts >= 2 ? 'DOUBLE PLAY!!' : 'OUT!';
+  const comm = commText || (extraOuts >= 2 ? 'ゲッツー！華麗な併殺プレーで一気に2アウト！' : `${reason}！守備が踏ん張った！`);
+  showBanner(title, reason, '#ef476f', 1.45);
+  setCommentary(comm);
+  updateHUD();
+  const isChange = match.outs >= 3;
+  broadcastStateSync(title, reason, '#ef476f', comm, isChange ? 1.55 : 1.4, isChange);
+  state = isChange ? 'INNING_CHANGE' : 'BANNER';
+  stateTimer = isChange ? 1.55 : 1.4;
+}
+
+// 犠牲フライ／送りバント（アウトだがランナー進塁）
+function applySacrifice(title, reason, isSacFly) {
+  match.outs++;
+  match.balls = 0; match.strikes = 0; stealArmed = false;
+  let runs = 0;
+  if (isSacFly) {
+    match.bases[2] = false;
+    runs = 1;
+    addScore(match.isTop, 1);
+  } else {
+    // 送りバント：全ランナーを1つ進める
+    for (let i = 2; i >= 0; i--) {
+      if (match.bases[i]) {
+        match.bases[i] = false;
+        if (i + 1 >= 3) { runs++; addScore(match.isTop, 1); }
+        else match.bases[i + 1] = true;
+      }
+    }
+  }
+  if (runs > 0) SFX.score(); else SFX.out();
+  const sub = runs > 0 ? `${reason} (+${runs}得点!)` : reason;
+  const comm = isSacFly ? 'タッチアップ成功！見事な犠牲フライで1点追加！' : '職人技の送りバント！ランナーを得点圏へ進めた！';
+  showBanner(title, sub, '#72efdd', 1.5);
+  setCommentary(comm);
+  updateHUD();
+  const isSayonara = (!match.isTop && match.inning >= match.maxInnings && match.scoreCpu > match.scoreYou);
+  const isChange = match.outs >= 3 || isSayonara;
+  broadcastStateSync(title, sub, '#72efdd', comm, 1.5, isChange);
+  state = isChange ? 'INNING_CHANGE' : 'BANNER';
+  stateTimer = 1.5;
+}
+
+function applyHit(steps, label) {
+  match.balls = 0; match.strikes = 0; stealArmed = false;
+  const botBat = isBottomBatting();
+  if (botBat) { stats.hits++; if (steps === 4) stats.hr++; }
+  const runs = advanceBases(steps, match.isTop);
+  const isSayonara = (!match.isTop && match.inning >= match.maxInnings && match.scoreCpu > match.scoreYou);
+
+  let title = isSayonara ? 'SAYONARA!!' : label;
+  const sub = runs > 0 ? `+${runs} 得点！` : (botBat ? 'ナイスヒット！' : 'ヒットを許した！');
+  let comm = '';
+  if (isSayonara) comm = '劇的サヨナラ！！スタジアムが歓喜に包まれた！！';
+  else if (steps === 4) comm = runs === 4 ? 'グランドスラム！！満塁ホームラン炸裂！！' : '入ったーっ！！特大ホームラン！！';
+  else if (steps === 3) comm = '野手の間を真っ二つ！快足を飛ばして三塁打！';
+  else if (steps === 2) comm = '鋭い打球が深く突き刺さった！ツーベースヒット！';
+  else comm = '絶妙なコースへ落とした！クリーンヒット！';
+
+  if (steps === 4 || isSayonara) SFX.hr(); else SFX.score();
+  const col = (steps === 4 || isSayonara) ? '#ffd166' : (botBat ? '#ccff33' : '#ff6b6b');
+  showBanner(title, sub, col, 1.55);
+  setCommentary(comm);
+  updateHUD();
+  broadcastStateSync(title, sub, col, comm, 1.55, isSayonara);
+  state = isSayonara ? 'INNING_CHANGE' : 'BANNER';
+  stateTimer = 1.55;
 }
 
 function nextHalfInning() {
-  match.outs = 0; match.strikes = 0; match.bases = [false, false, false];
+  match.outs = 0; match.balls = 0; match.strikes = 0; match.bases = [false, false, false];
+  stealArmed = false; battingTactic = 'normal';
   if (match.isTop) {
     if (match.inning >= match.maxInnings && match.scoreCpu > match.scoreYou) { finishMatch(); return; }
     match.isTop = false;
-    showBanner('CHANGE!', `${match.inning}回裏`, '#72efdd', 1.25);
+    match.staminaTop = Math.min(100, match.staminaTop + 28); // イニング間スタミナ回復
+    if (match.inningScores.cpu[match.inning - 1] === undefined) match.inningScores.cpu[match.inning - 1] = 0;
+    showBanner('CHANGE!', `${match.inning}回裏 攻守交代`, '#72efdd', 1.25);
+    setCommentary(`${match.inning}回裏へ！投手はベンチでスタミナ回復！`);
   } else {
     if (match.inning >= match.maxInnings && match.scoreYou !== match.scoreCpu) { finishMatch(); return; }
     match.isTop = true;
     match.inning++;
-    showBanner('CHANGE!', match.inning > match.maxInnings ? '延長戦突入！' : `${match.inning}回表`, '#ccff33', 1.25);
+    match.staminaBot = Math.min(100, match.staminaBot + 28);
+    match.inningScores.you[match.inning - 1] = 0;
+    match.inningScores.cpu[match.inning - 1] = 0;
+    const lbl = match.inning > match.maxInnings ? '延長戦突入！' : `${match.inning}回表`;
+    showBanner('CHANGE!', lbl, '#ccff33', 1.25);
+    setCommentary(match.inning > match.maxInnings ? '同点のまま延長戦へ突入だ！' : `${match.inning}回表の攻撃開始！`);
   }
   updateHUD();
   prepareNextPlay(1.25);
@@ -1429,19 +1631,15 @@ function nextHalfInning() {
 
 function finishMatch() {
   mode = 'RESULT';
-  document.getElementById('hud').style.display = 'none';
-  document.getElementById('pitchPanelBottom').style.display = 'none';
-  document.getElementById('pitchPanelTop').style.display = 'none';
-  document.getElementById('hintToast').style.display = 'none';
-  document.getElementById('p2HintToast').style.display = 'none';
+  ['hud','pitchPanelBottom','pitchPanelTop','tacticBar','hintToast','p2HintToast'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
   document.getElementById('resultScreen').style.display = 'flex';
+  document.getElementById('resultLineScore').innerHTML = buildLineScoreHtml();
 
-  let title = '';
-  let win = false;
-  if (opts.playMode === 'local2p') {
-    title = match.scoreYou > match.scoreCpu ? 'P1(下) WIN!!' : 'P2(上) WIN!!';
-    win = true;
-  } else if (opts.playMode === 'online') {
+  let title = '', win = false;
+  if (opts.playMode === 'local2p') { title = match.scoreYou > match.scoreCpu ? 'P1(下) WIN!!' : 'P2(上) WIN!!'; win = true; }
+  else if (opts.playMode === 'online') {
     win = net.isHost ? (match.scoreYou > match.scoreCpu) : (match.scoreCpu > match.scoreYou);
     title = win ? 'YOU WIN!!' : 'YOU LOSE...';
   } else {
@@ -1451,7 +1649,6 @@ function finishMatch() {
     if (stats.hr > save.maxHr) save.maxHr = stats.hr;
     localStorage.setItem('tenibase_save_v1', JSON.stringify(save));
   }
-
   document.getElementById('resTitle').textContent = title;
   document.getElementById('resBadge').textContent = win ? 'VICTORY' : 'GAME SET';
   document.getElementById('resScore').textContent = `${document.getElementById('labelP1').textContent} ${match.scoreYou} - ${match.scoreCpu} ${document.getElementById('labelP2').textContent}`;
@@ -1462,68 +1659,104 @@ function finishMatch() {
   if (win) SFX.hr(); else SFX.out();
 }
 
-// ===== 打撃アクション（P1下側 & 対面P2上側） =====
+// ===== 打撃アクション（強振・バント・ファウル対応） =====
 function handleBottomSwing(aimX, boost=1.0) {
   if (mode !== 'PLAYING' || state !== 'BALL_PLAY') return;
   initAudio();
   player.swing = 1.0;
   if (ball.vz >= 0 || !ball.active) { SFX.swing(); return; }
 
-  const hw = adminCfg.hitWindow;
+  const myBat = isBottomBatting();
+  const isPower = myBat && battingTactic === 'power';
+  const isBunt = myBat && battingTactic === 'bunt';
+  const hw = adminCfg.hitWindow * (isPower ? 0.84 : (isBunt ? 1.25 : 1.0));
+
   const distZ = Math.abs(ball.z - 0.06);
   const distX = Math.abs(ball.x - player.x);
-  if (!(ball.z <= 0.36 * hw && ball.z >= -0.24 * hw && distX < 0.78 * hw)) { SFX.swing(); return; }
+  if (!(ball.z <= 0.37 * hw && ball.z >= -0.25 * hw && distX < 0.86 * hw)) { SFX.swing(); return; }
+
+  // ボール球や極端なズレタイミングはファウルになりやすい
+  const extremeTiming = distZ > 0.22 * hw;
+  const chasedBall = ball.isBallZone && !isBunt && distZ > 0.10 * hw;
+  if ((extremeTiming || chasedBall) && !adminCfg.alwaysHr && Math.random() < 0.65) {
+    ball.owner = 'player'; ball.isServe = false; ball.bounces = 0; ball.bunt = false;
+    ball.vz = 0.85; ball.vy = 0.45;
+    ball.vx = (ball.x >= 0 ? 1 : -1) * (1.55 + Math.random() * 0.4); // サイドライン外へ
+    ball.speedKmh = 95;
+    SFX.foul(); addParticles(ball.x, ball.y, ball.z, '#ffd166', 8);
+    return;
+  }
 
   const isPerfect = adminCfg.alwaysSmash || distZ < 0.105 * hw;
   const isGood = distZ < 0.21 * hw;
 
   match.rally++;
   if (match.rally > stats.maxRally) stats.maxRally = match.rally;
-  const rallyMult = (1 + Math.min(match.rally, 8) * 0.075) * adminCfg.speedMult;
+  const rallyMult = (1 + Math.min(match.rally, 8) * 0.07) * adminCfg.speedMult;
 
   ball.owner = 'player'; ball.isServe = false; ball.bounces = 0;
-  ball.curve = aimX * 0.35; ball.dropForce = 0;
+  ball.isBallZone = false; ball.curve = aimX * 0.32; ball.dropForce = 0;
 
-  const myBat = isBottomBatting();
-  const hrChance = myBat && (adminCfg.alwaysHr || (isPerfect && (match.rally >= 2 || boost > 1.15) && Math.random() < 0.58));
-
-  if (hrChance) {
-    ball.smash = true; ball.homerun = true;
-    ball.vz = 1.54 * rallyMult; ball.vy = 0.92; ball.vx = aimX * 0.45;
-    ball.speedKmh = 165 + match.rally * 8 + Math.random() * 14;
-    hitStop = 0.075; shake = 12; SFX.smash();
-    addParticles(ball.x, ball.y, ball.z, '#ffd166', 24);
-    showBanner('BIG FLY!!', '完璧な当たり！', '#ffd166', 0.85);
-  } else if (isPerfect) {
-    ball.smash = true; ball.homerun = false;
-    ball.vz = (1.35 + Math.random() * 0.12) * rallyMult; ball.vy = 0.36;
-    const tx = Math.max(-0.92, Math.min(0.92, aimX * 0.95));
-    ball.vx = (tx - ball.x) / Math.max(0.2, (0.98 - ball.z) / ball.vz);
-    ball.speedKmh = 148 + match.rally * 7 + Math.random() * 10;
-    hitStop = 0.05; shake = 7; SFX.smash();
-    addParticles(ball.x, ball.y, ball.z, '#ccff33', 16);
-    showBanner('SMASH!!', `RALLY ${match.rally}`, '#ccff33', 0.55);
-  } else if (isGood) {
-    ball.smash = false; ball.homerun = false;
-    ball.vz = (1.02 + Math.random() * 0.14) * rallyMult; ball.vy = 0.44;
-    const tx = Math.max(-0.88, Math.min(0.88, aimX * 0.85));
-    ball.vx = (tx - ball.x) / Math.max(0.25, (0.95 - ball.z) / ball.vz);
-    ball.speedKmh = 112 + match.rally * 5 + Math.random() * 10;
-    shake = 3; SFX.hit();
-    addParticles(ball.x, ball.y, ball.z, '#72efdd', 10);
+  if (isBunt) {
+    ball.bunt = true; ball.smash = false; ball.homerun = false;
+    ball.vz = 0.66; ball.vy = 0.36;
+    const tx = Math.max(-0.82, Math.min(0.82, aimX * 0.85));
+    ball.vx = (tx - ball.x) * 1.05;
+    ball.speedKmh = 58 + Math.random() * 12;
+    SFX.bunt(); addParticles(ball.x, ball.y, ball.z, '#70e000', 10);
+    showBanner('BUNT!', 'ネット際へ転がした！', '#70e000', 0.65);
+    setCommentary('絶妙なバント！野手が猛ダッシュでチャージ！');
+    battingTactic = 'normal'; updateTacticUI();
   } else {
-    ball.smash = false; ball.homerun = false;
-    ball.vz = 0.72 * adminCfg.speedMult; ball.vy = 0.62; ball.vx = (Math.random() - 0.5) * 0.4;
-    ball.speedKmh = 78; SFX.hit();
-    showBanner('LATE / EARLY', '浅い打球！', '#94a3b8', 0.55);
+    ball.bunt = false;
+    const hrProb = isPower ? 0.72 : 0.48;
+    const hrChance = myBat && (adminCfg.alwaysHr || (isPerfect && (isPower || match.rally >= 2 || boost > 1.15) && Math.random() < hrProb));
+
+    if (hrChance) {
+      ball.smash = true; ball.homerun = true;
+      ball.vz = (isPower ? 1.64 : 1.52) * rallyMult; ball.vy = 0.94; ball.vx = aimX * 0.46;
+      ball.speedKmh = (isPower ? 178 : 165) + match.rally * 7 + Math.random() * 12;
+      hitStop = 0.08; shake = 13; SFX.smash();
+      addParticles(ball.x, ball.y, ball.z, '#ffd166', 26);
+      showBanner('BIG FLY!!', isPower ? '魂のフルスイング！' : '完璧な当たり！', '#ffd166', 0.85);
+      setCommentary('完璧に捉えた！打球はぐんぐん伸びていくーっ！！');
+    } else if (isPerfect) {
+      ball.smash = true; ball.homerun = false;
+      ball.vz = (isPower ? 1.48 : 1.35) * rallyMult; ball.vy = 0.36;
+      const tx = Math.max(-0.96, Math.min(0.96, aimX * 0.98));
+      ball.vx = (tx - ball.x) / Math.max(0.2, (0.98 - ball.z) / ball.vz);
+      ball.speedKmh = (isPower ? 158 : 146) + match.rally * 7 + Math.random() * 10;
+      hitStop = 0.05; shake = 7; SFX.smash();
+      addParticles(ball.x, ball.y, ball.z, '#ccff33', 18);
+      showBanner('SMASH!!', `RALLY ${match.rally}`, '#ccff33', 0.55);
+      setCommentary(`痛烈なライナー！${Math.round(ball.speedKmh)}km/hの高速打球！`);
+    } else if (isGood) {
+      ball.smash = false; ball.homerun = false;
+      ball.vz = (1.02 + Math.random() * 0.14) * rallyMult; ball.vy = 0.48;
+      const tx = Math.max(-0.90, Math.min(0.90, aimX * 0.88));
+      ball.vx = (tx - ball.x) / Math.max(0.25, (0.95 - ball.z) / ball.vz);
+      ball.speedKmh = 110 + match.rally * 5 + Math.random() * 10;
+      shake = 3; SFX.hit();
+      addParticles(ball.x, ball.y, ball.z, '#72efdd', 10);
+    } else {
+      // 打ち損ね（弱いゴロ or 浅いフライ）
+      ball.smash = false; ball.homerun = false;
+      const isGrounder = Math.random() < 0.55;
+      ball.vz = isGrounder ? 0.78 : 0.70;
+      ball.vy = isGrounder ? 0.14 : 0.66;
+      ball.vx = (Math.random() - 0.5) * 0.45;
+      ball.speedKmh = 76;
+      SFX.hit();
+      showBanner(isGrounder ? 'GROUNDER' : 'POP FLY', '打ち損ねた！', '#94a3b8', 0.55);
+    }
   }
+
   if (ball.speedKmh > stats.maxSpeed) stats.maxSpeed = ball.speedKmh;
   updateHUD();
   if (opts.playMode === 'online') sendBallOverNet();
 }
 
 function handleTopSwing(aimX, boost=1.0) {
-  // 対面2PのP2（画面上半分）打撃
   if (opts.playMode !== 'local2p' || mode !== 'PLAYING' || state !== 'BALL_PLAY') return;
   initAudio();
   cpu.swing = 1.0;
@@ -1532,21 +1765,21 @@ function handleTopSwing(aimX, boost=1.0) {
   const hw = adminCfg.hitWindow;
   const distZ = Math.abs(ball.z - 0.96);
   const distX = Math.abs(ball.x - cpu.x);
-  if (!(ball.z >= 0.66 && ball.z <= 1.24 && distX < 0.78 * hw)) { SFX.swing(); return; }
+  if (!(ball.z >= 0.65 && ball.z <= 1.25 && distX < 0.84 * hw)) { SFX.swing(); return; }
 
   const isPerfect = distZ < 0.11 * hw;
   match.rally++;
   if (match.rally > stats.maxRally) stats.maxRally = match.rally;
   const rallyMult = (1 + Math.min(match.rally, 8) * 0.07) * adminCfg.speedMult;
 
-  ball.owner = 'cpu'; ball.isServe = false; ball.bounces = 0;
+  ball.owner = 'cpu'; ball.isServe = false; ball.bounces = 0; ball.bunt = false; ball.isBallZone = false;
   ball.curve = aimX * 0.35; ball.dropForce = 0;
   const p2Bat = !match.isTop;
   const hrChance = p2Bat && isPerfect && (match.rally >= 2 || boost > 1.15) && Math.random() < 0.52;
 
   if (hrChance) {
     ball.smash = true; ball.homerun = true;
-    ball.vz = -1.52 * rallyMult; ball.vy = 0.9; ball.vx = aimX * 0.45;
+    ball.vz = -1.52 * rallyMult; ball.vy = 0.90; ball.vx = aimX * 0.45;
     ball.speedKmh = 162 + match.rally * 8;
     hitStop = 0.07; shake = 10; SFX.smash();
     showBanner('P2 BIG FLY!!', '完璧な当たり！', '#ff8fa3', 0.85);
@@ -1564,37 +1797,35 @@ function handleTopSwing(aimX, boost=1.0) {
     const tx = Math.max(-0.88, Math.min(0.88, aimX * 0.85));
     ball.vx = (tx - ball.x) / Math.max(0.25, ball.z / Math.abs(ball.vz));
     ball.speedKmh = 110 + match.rally * 5;
-    SFX.hit();
-    addParticles(ball.x, ball.y, ball.z, '#ff8fa3', 10);
+    SFX.hit(); addParticles(ball.x, ball.y, ball.z, '#ff8fa3', 10);
   }
   updateHUD();
 }
 
-// マルチタッチ対応ポインター管理（対面2P同時操作OK）
-const pointers = new Map();
+// ===== 完全マルチタッチ対応ポインター管理（キャンバス専用） =====
+const canvasPointers = new Map();
 canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
   initAudio();
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, isTop: e.clientY < H * 0.5 });
+  canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, isTop: e.clientY < H * 0.5 });
 });
 canvas.addEventListener('pointerup', (e) => {
-  const st = pointers.get(e.pointerId);
-  pointers.delete(e.pointerId);
+  const st = canvasPointers.get(e.pointerId);
+  canvasPointers.delete(e.pointerId);
   if (!st) return;
-  const dx = e.clientX - st.x;
-  const dy = e.clientY - st.y;
+  const dx = e.clientX - st.x, dy = e.clientY - st.y;
   const dist = Math.hypot(dx, dy);
 
   if (opts.playMode === 'local2p' && st.isTop) {
-    let aimX = dist > 24 ? Math.max(-1, Math.min(1, dx / (W * 0.28))) : ((e.clientX / W) - 0.5) * 1.5;
-    let boost = dy > 40 ? 1.25 : 1.0; // P2は下向きフリックが強振
-    handleTopSwing(aimX, boost);
+    let aimX = dist > 22 ? Math.max(-1, Math.min(1, dx / (W * 0.28))) : ((e.clientX / W) - 0.5) * 1.5;
+    handleTopSwing(aimX, dy > 38 ? 1.25 : 1.0);
   } else {
-    let aimX = dist > 24 ? Math.max(-1, Math.min(1, dx / (W * 0.28))) : ((e.clientX / W) - 0.5) * 1.5;
-    let boost = dy < -40 ? 1.25 : 1.0;
-    handleBottomSwing(aimX, boost);
+    let aimX = dist > 22 ? Math.max(-1, Math.min(1, dx / (W * 0.28))) : ((e.clientX / W) - 0.5) * 1.5;
+    handleBottomSwing(aimX, dy < -38 ? 1.25 : 1.0);
   }
 });
-canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+canvas.addEventListener('pointercancel', (e) => canvasPointers.delete(e.pointerId));
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ===== メイン更新ループ =====
 let lastTime = performance.now();
@@ -1605,10 +1836,10 @@ function update(dt) {
   if (banner.life > 0) banner.life -= dt;
   if (player.swing > 0) player.swing = Math.max(0, player.swing - dt * 4.5);
   if (cpu.swing > 0) cpu.swing = Math.max(0, cpu.swing - dt * 4.5);
+  fielders.forEach(f => { if (f.catchAnim > 0) f.catchAnim = Math.max(0, f.catchAnim - dt * 3); });
 
   for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life -= dt;
+    const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life -= dt;
     if (p.life <= 0) particles.splice(i, 1);
   }
 
@@ -1622,15 +1853,14 @@ function update(dt) {
   player.targetX = ball.vz < 0 ? Math.max(-0.95, Math.min(0.95, ball.x)) : 0;
   player.x += (player.targetX - player.x) * Math.min(1, dt * 8.5);
 
-  // オンライン時は位置を間引き送信
   if (opts.playMode === 'online' && performance.now() - net.lastPosSent > 160) {
     net.lastPosSent = performance.now();
     netSend({ type: 'POS', x: -player.x });
   }
 
-  // 上側キャラ移動（Bot / 対面P2 / オンライン相手）
+  // 上側キャラ移動
+  const prof = BOT_PROFILES[opts.diff];
   if (opts.playMode === 'bot') {
-    const prof = BOT_PROFILES[opts.diff];
     cpu.targetX = (ball.vz > 0 && !ball.homerun) ? Math.max(-0.92, Math.min(0.92, ball.x)) : 0;
     const cdx = cpu.targetX - cpu.x;
     cpu.x += Math.sign(cdx) * Math.min(Math.abs(cdx), prof.cpuMove * adminCfg.botSpeedMult * dt);
@@ -1640,6 +1870,20 @@ function update(dt) {
   } else {
     cpu.x += (cpu.targetX - cpu.x) * Math.min(1, dt * 7.5);
   }
+
+  // 野手AI移動（攻撃側の打球が奥へ向かうとき追いかける）
+  const fSpd = (opts.playMode === 'bot' ? prof.fielderSpeed : 0.92) * adminCfg.botSpeedMult;
+  fielders.forEach(f => {
+    const chase = (ball.owner === 'player' && ball.vz > 0 && !ball.homerun && ball.z > 0.35);
+    const tx = chase ? Math.max(-1.02, Math.min(1.02, ball.x)) : f.baseX;
+    const tz = chase ? Math.max(0.56, Math.min(1.04, ball.bunt ? 0.60 : ball.z)) : f.baseZ;
+    const dx = tx - f.x, dz = tz - f.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.01) {
+      const step = Math.min(d, fSpd * dt);
+      f.x += (dx / d) * step; f.z += (dz / d) * step;
+    }
+  });
 
   // ボール物理
   const gravity = 1.65 + (ball.dropForce && ((ball.vz < 0 && ball.z < 0.45) || (ball.vz > 0 && ball.z > 0.55)) ? ball.dropForce : 0);
@@ -1652,40 +1896,83 @@ function update(dt) {
   ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
   if (ball.trail.length > (ball.smash ? 14 : 7)) ball.trail.shift();
 
+  // サイドライン外ファウル判定（攻撃中の打球がラインを大きく外れた）
+  if (!ball.isServe && !ball.homerun && ball.z > 0.12 && ball.z < 1.25 && Math.abs(ball.x) > 1.12) {
+    ball.active = false;
+    applyFoul();
+    return;
+  }
+
+  // 野手の捕球判定（Bot戦＆対面2Pの攻撃時）
+  if (opts.playMode !== 'online' && ball.owner === 'player' && isBottomBatting() && !ball.homerun && ball.z > 0.54 && ball.z < 1.08) {
+    for (const f of fielders) {
+      const dist = Math.hypot(ball.x - f.x, ball.z - f.z);
+      if (dist < 0.145 && ball.y < 0.34) {
+        f.catchAnim = 1.0;
+        if (ball.bunt && ball.bounces >= 1) {
+          ball.active = false;
+          const hasRunner = match.bases.some(Boolean);
+          if (hasRunner && match.outs < 2) applySacrifice('SAC BUNT!', '送りバント成功！', false);
+          else applyOut('バント処理アウト！', '野手の素早い処理でバントアウト！');
+          return;
+        }
+        if (ball.bounces === 0 && !ball.smash) {
+          // フライ捕球 -> 犠牲フライ判定
+          ball.active = false;
+          if (match.bases[2] && match.outs < 2 && ball.z > 0.78) {
+            applySacrifice('SAC FLY!!', '犠牲フライ成功！', true);
+          } else {
+            applyOut('野手フライアウト！', '外野手がしっかりキャッチ！フライアウト！');
+          }
+          return;
+        }
+        if (ball.bounces >= 1 && ball.speedKmh < 102) {
+          // 弱いゴロ捕球 -> ゲッツー（ダブルプレー）判定
+          ball.active = false;
+          if (match.bases[0] && match.outs < 2) {
+            match.bases[0] = false;
+            applyOut('ダブルプレー (併殺打)！', '6-4-3のゲッツー完成！一気に2アウト！', 2);
+          } else {
+            applyOut('内野ゴロアウト！', '野手が軽快にさばいてゴロアウト！');
+          }
+          return;
+        }
+      }
+    }
+  }
+
   // 地面バウンド
   if (ball.y <= 0.02) {
     ball.y = 0.02; ball.bounces++;
-    ball.vy = Math.abs(ball.vy) * 0.62;
+    ball.vy = Math.abs(ball.vy) * (ball.bunt ? 0.42 : 0.62);
     SFX.bounce();
     addParticles(ball.x, 0.02, ball.z, '#ffffff', 4);
 
-    // 奥コートで2バウンド（Bot戦・対面2Pのみ手元で判定、オンラインは相手側が判定）
     if (opts.playMode !== 'online' && ball.owner === 'player' && ball.z > 0.5 && ball.bounces >= 2) {
       ball.active = false;
       if (isBottomBatting()) {
-        if (ball.z >= 0.96 || ball.smash) applyHit(3, 'TRIPLE!! (三塁打)');
+        if (ball.bunt) applyHit(1, 'SAFETY BUNT! (内野安打)');
+        else if (ball.z >= 0.96 || ball.smash) applyHit(3, 'TRIPLE!! (三塁打)');
         else if (ball.z >= 0.76) applyHit(2, 'DOUBLE!! (二塁打)');
-        else applyHit(1, 'DROP HIT! (単打)');
+        else applyHit(1, 'SINGLE HIT! (単打)');
       } else {
         applyOut('ナイス決め球！');
       }
       return;
     }
-    // 手前コートで2バウンド（オンライン＆対面2Pのレシーブ失敗）
     if (opts.playMode !== 'bot' && ball.owner === 'cpu' && ball.z < 0.5 && ball.bounces >= 2) {
       ball.active = false;
-      if (isBottomBatting()) {
-        applyOut('打ち返せずアウト！');
-      } else {
+      if (isBottomBatting()) applyOut('打ち返せずアウト！');
+      else {
         if (ball.z <= 0.12 || ball.smash) applyHit(3, 'TRIPLE!! (三塁打)');
         else if (ball.z <= 0.30) applyHit(2, 'DOUBLE!! (二塁打)');
-        else applyHit(1, 'DROP HIT! (単打)');
+        else applyHit(1, 'SINGLE HIT! (単打)');
       }
       return;
     }
   }
 
-  // 奥フェンス越え（Bot / 対面2P）
+  // 外野フェンス越え（ホームラン！）
   if (opts.playMode !== 'online' && ball.owner === 'player' && ball.z >= 1.34) {
     ball.active = false;
     if (isBottomBatting()) {
@@ -1697,47 +1984,61 @@ function update(dt) {
     return;
   }
 
-  // Botの返球AI
+  // Botの返球AI（ラケットでの打ち返し＆ボール球の見極め）
   if (opts.playMode === 'bot' && ball.owner === 'player' && ball.vz > 0 && !ball.homerun && ball.z >= 0.86 && ball.z <= 1.12) {
-    const prof = BOT_PROFILES[opts.diff];
+    // 自分が守備時、ボール球を投げたらBotが見逃すことがある
+    if (!isBottomBatting() && ball.isServe && ball.isBallZone && Math.random() < (0.45 + opts.diff * 0.14)) {
+      return; // 見送り -> 奥へ抜けてボール判定へ
+    }
     const missChance = ball.smash ? prof.missSmash : prof.missNormal;
     if (Math.abs(ball.x - cpu.x) <= prof.reach && Math.random() > missChance) {
-      if (match.isTop && ball.bounces === 0 && !ball.smash && ball.speedKmh < 90 && Math.random() < 0.7) {
+      if (isBottomBatting() && ball.bounces === 0 && !ball.smash && ball.speedKmh < 88 && Math.random() < 0.6) {
         ball.active = false; cpu.swing = 1.0;
-        applyOut('ダイレクトボレー (フライアウト)');
+        applyOut('ダイレクトボレー (ライナーアウト)');
         return;
       }
       cpu.swing = 1.0;
       match.rally++;
       if (match.rally > stats.maxRally) stats.maxRally = match.rally;
-      ball.owner = 'cpu'; ball.isServe = false; ball.bounces = 0;
+      ball.owner = 'cpu'; ball.isServe = false; ball.bounces = 0; ball.isBallZone = false; ball.bunt = false;
       const rallyMult = (1 + Math.min(match.rally, 8) * 0.065) * prof.speed * adminCfg.speedMult;
       const isBotSmash = (match.rally >= 3 && Math.random() < prof.smashReturn);
-      ball.vz = -(isBotSmash ? 1.25 : (0.94 + Math.random() * 0.18)) * rallyMult;
+      ball.vz = -(isBotSmash ? 1.24 : (0.94 + Math.random() * 0.18)) * rallyMult;
       ball.vy = isBotSmash ? 0.30 : (0.36 + Math.random() * 0.14);
-      const tx = (Math.random() - 0.5) * (opts.diff >= 2 ? 1.65 : 1.35);
+      const tx = (Math.random() - 0.5) * (opts.diff >= 2 ? 1.6 : 1.3);
       ball.vx = (tx - ball.x) / (0.92 / Math.abs(ball.vz));
-      ball.curve = (Math.random() - 0.5) * (opts.diff >= 2 ? 0.9 : 0.45);
+      ball.curve = (Math.random() - 0.5) * (opts.diff >= 2 ? 0.85 : 0.4);
       ball.dropForce = (opts.diff === 3 && Math.random() < 0.25) ? 1.2 : 0;
       ball.smash = isBotSmash;
       ball.speedKmh = Math.abs(ball.vz) * 116;
-      SFX.hit();
-      addParticles(ball.x, ball.y, ball.z, '#ff6b6b', 10);
+      SFX.hit(); addParticles(ball.x, ball.y, ball.z, '#ff6b6b', 10);
       updateHUD();
       return;
     }
   }
 
-  // 手前を抜けた場合（空振り・失点・オンラインのホームラン着弾）
-  if (ball.owner === 'cpu' && ball.z < -0.26) {
+  // 奥へ抜けた場合（自分が守備でBotがボール球を見逃した）
+  if (opts.playMode === 'bot' && ball.owner === 'player' && !isBottomBatting() && ball.isServe && ball.z > 1.24) {
+    ball.active = false;
+    if (ball.isBallZone) applyBall();
+    else applyStrike();
+    return;
+  }
+
+  // 手前を抜けた場合（ストライク／ボール／空振り／失点）
+  if (ball.owner === 'cpu' && ball.z < -0.24) {
     ball.active = false;
     if (isBottomBatting()) {
-      if (ball.isServe) applyStrike(true);
-      else applyOut('打ち返せずアウト！', true);
+      if (ball.isServe) {
+        if (ball.isBallZone && Math.abs(ball.x) > 0.54) applyBall();
+        else applyStrike();
+      } else {
+        applyOut('打ち返せずアウト！');
+      }
     } else {
-      if (ball.homerun) applyHit(4, 'HOME RUN!!', true);
-      else if (ball.smash) applyHit(2, 'DOUBLE!! (二塁打)', true);
-      else applyHit(1, 'SINGLE HIT!', true);
+      if (ball.homerun) applyHit(4, 'HOME RUN!!');
+      else if (ball.smash) applyHit(2, 'DOUBLE!! (二塁打)');
+      else applyHit(1, 'SINGLE HIT!');
     }
   }
 }
@@ -1756,9 +2057,9 @@ function drawField() {
     ctx.fillStyle = grd; ctx.fillRect(lx - 70, H * 0.12 - 70, 140, 140);
   });
 
-  const grass = ctx.createLinearGradient(0, H * 0.31, 0, H);
+  const grass = ctx.createLinearGradient(0, H * 0.30, 0, H);
   grass.addColorStop(0, '#14532d'); grass.addColorStop(0.5, '#15803d'); grass.addColorStop(1, '#166534');
-  ctx.fillStyle = grass; ctx.fillRect(0, H * 0.31, W, H * 0.69);
+  ctx.fillStyle = grass; ctx.fillRect(0, H * 0.30, W, H * 0.70);
 
   // 外野フェンス
   const fl = project(-1.85, 0, 1.35), fr = project(1.85, 0, 1.35);
@@ -1781,6 +2082,13 @@ function drawField() {
   ctx.fillStyle = 'rgba(180, 115, 65, 0.38)';
   ctx.beginPath(); ctx.ellipse(homeP.x, homeP.y, W * 0.24, 24, 0, 0, Math.PI * 2); ctx.fill();
 
+  // ホームベース（五角形）
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(homeP.x, homeP.y + 7); ctx.lineTo(homeP.x - 10, homeP.y + 1); ctx.lineTo(homeP.x - 10, homeP.y - 5);
+  ctx.lineTo(homeP.x + 10, homeP.y - 5); ctx.lineTo(homeP.x + 10, homeP.y + 1); ctx.closePath(); ctx.fill();
+
+  // 白線（ファウルライン兼用）
   ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(cBL.x, cBL.y); ctx.lineTo(cBR.x, cBR.y); ctx.lineTo(cTR.x, cTR.y); ctx.lineTo(cTL.x, cTL.y); ctx.closePath(); ctx.stroke();
 
@@ -1798,12 +2106,37 @@ function drawField() {
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(nTL.x, nTL.y); ctx.lineTo(nTR.x, nTR.y); ctx.stroke();
 
-  // 対面2P時は画面中央にうっすら区切り線
+  // ストライクゾーン表示（投球中のみホーム手前に点線枠を表示）
+  if (mode === 'PLAYING' && isBottomBatting() && ball.active && ball.isServe && ball.vz < 0) {
+    const zBL = project(-0.54, 0.05, 0.06), zBR = project(0.54, 0.05, 0.06);
+    const zTL = project(-0.54, 0.44, 0.06), zTR = project(0.54, 0.44, 0.06);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(114, 239, 221, 0.78)';
+    ctx.fillStyle = 'rgba(114, 239, 221, 0.07)';
+    ctx.setLineDash([5, 4]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(zBL.x, zBL.y); ctx.lineTo(zBR.x, zBR.y); ctx.lineTo(zTR.x, zTR.y); ctx.lineTo(zTL.x, zTL.y); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
   if (mode === 'PLAYING' && opts.playMode === 'local2p') {
     ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(0, H * 0.5); ctx.lineTo(W, H * 0.5); ctx.stroke();
     ctx.setLineDash([]);
   }
+}
+
+function drawFielder(f) {
+  const foot = project(f.x, 0, f.z), s = foot.s * 0.85;
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath(); ctx.ellipse(foot.x, foot.y, 18 * s, 7 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath(); ctx.roundRect(foot.x - 11 * s, foot.y - 44 * s, 22 * s, 32 * s, 8 * s); ctx.fill();
+  ctx.fillStyle = '#fde2c4';
+  ctx.beginPath(); ctx.arc(foot.x, foot.y - 54 * s, 10 * s, 0, Math.PI * 2); ctx.fill();
+  // グローブ
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath(); ctx.arc(foot.x - 14 * s, foot.y - (32 + f.catchAnim * 12) * s, 7 * s, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawCharacter(x, z, color, swing, isPlayer) {
@@ -1819,10 +2152,12 @@ function drawCharacter(x, z, color, swing, isPlayer) {
 
   ctx.save();
   ctx.translate(foot.x + (isPlayer ? 18 * s : -15 * s), foot.y - 38 * s);
-  ctx.rotate(isPlayer ? (-0.7 - swing * 2.1) : (0.7 + swing * 2.0));
+  const buntAngle = (isPlayer && battingTactic === 'bunt') ? -1.45 : (-0.7 - swing * 2.1);
+  ctx.rotate(isPlayer ? buntAngle : (0.7 + swing * 2.0));
   ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4 * s;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -24 * s); ctx.stroke();
-  ctx.strokeStyle = isPlayer ? '#ccff33' : '#ff6b6b'; ctx.lineWidth = 3.5 * s;
+  ctx.strokeStyle = isPlayer ? (battingTactic === 'power' ? '#ef476f' : '#ccff33') : '#ff6b6b';
+  ctx.lineWidth = 3.5 * s;
   ctx.beginPath(); ctx.ellipse(0, -35 * s, 11 * s, 15 * s, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
@@ -1842,7 +2177,6 @@ function drawBall() {
     ctx.lineWidth = dist < 0.105 * adminCfg.hitWindow ? 4 : 2.5;
     ctx.beginPath(); ctx.ellipse(sh.x, sh.y, ringR, ringR * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
   }
-  // 対面2Pの上側タイミングガイドリング
   if (opts.playMode === 'local2p' && ball.vz > 0 && ball.z > 0.5 && ball.z < 1.2) {
     const dist = Math.abs(ball.z - 0.96);
     const ringR = Math.max(8, (12 + dist * 80) * sh.s);
@@ -1870,9 +2204,9 @@ function drawBanner() {
   if (banner.life <= 0) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, banner.life * 2.5);
-  ctx.fillStyle = 'rgba(11, 19, 43, 0.74)';
+  ctx.fillStyle = 'rgba(11, 19, 43, 0.78)';
   ctx.fillRect(0, H * 0.40, W, 80);
-  ctx.fillStyle = banner.color; ctx.font = '900 30px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = banner.color; ctx.font = '900 29px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(banner.text, W * 0.5, H * 0.40 + 40);
   if (banner.sub) {
     ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px sans-serif';
@@ -1886,6 +2220,10 @@ function render() {
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   drawField();
   drawCharacter(cpu.x, 1.0, '#ef476f', cpu.swing, false);
+  // 攻撃時に相手コートの野手2名を描画
+  if (mode === 'PLAYING' && isBottomBatting() && opts.playMode !== 'online') {
+    fielders.forEach(drawFielder);
+  }
   if (ball.active && ball.z > 0.08) drawBall();
   drawCharacter(player.x, 0.0, '#38bdf8', player.swing, true);
   if (ball.active && ball.z <= 0.08) drawBall();
@@ -1909,20 +2247,5 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-
-<script>
-// Webブラウザアクセス時のみAPKダウンロードボタン表示＆PWA登録
-(function() {
-  const isNativeApk = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppInfo === 'function');
-  if (!isNativeApk) {
-    const box = document.getElementById('webOnlyApkBox');
-    if (box) box.style.display = 'block';
-  }
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
-})();
-</script>
-
 </body>
 </html>
